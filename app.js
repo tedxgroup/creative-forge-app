@@ -111,6 +111,9 @@ const CreativeForgeAI = () => {
           avatar_escolhido: avatar?.name,
           angulo_escolhido: angulo?.type,
           formato_escolhido: formato?.name,
+          framework_choice: formData.frameworkChoice,
+          selected_framework: formData.selectedFramework,
+          reference_copy: formData.referenceCopy,
           produto_info: {
             name: 'GlucoBalance',
             ingredientes: 'Berberine, Chromium, Alpha Lipoic Acid',
