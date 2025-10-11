@@ -28,7 +28,10 @@ const CreativeForgeAI = () => {
     selectedFormat: null,
     selectedPains: [],
     selectedBenefits: [],
-    maxWords: 300,
+    frameworkChoice: '',
+    selectedFramework: '',
+    referenceCopy: '',
+    maxWords: 350,
   });
 
   const updateFormData = (field, value) => {
@@ -435,8 +438,124 @@ const CreativeForgeAI = () => {
         </div>
       );
     }
+// ETAPA 7: Framework
+if (currentStep === 7) {
+  return (
+    <div style={{display: 'grid', gap: '16px'}}>
+      <div style={{backgroundColor: '#F3F4F6', padding: '12px', borderRadius: '8px', marginBottom: '8px'}}>
+        <p style={{fontSize: '14px', color: '#374151'}}>
+          📐 Escolha como estruturar o script (opcional)
+        </p>
+      </div>
+      
+      <label style={{
+        display: 'flex',
+        gap: '12px',
+        padding: '16px',
+        border: formData.frameworkChoice === 'framework' ? '2px solid #8B5CF6' : '2px solid #E5E7EB',
+        borderRadius: '8px',
+        cursor: 'pointer',
+        backgroundColor: formData.frameworkChoice === 'framework' ? '#F5F3FF' : 'white'
+      }}>
+        <input
+          type="radio"
+          name="frameworkChoice"
+          value="framework"
+          checked={formData.frameworkChoice === 'framework'}
+          onChange={(e) => updateFormData('frameworkChoice', e.target.value)}
+        />
+        <div style={{flex: 1}}>
+          <div style={{fontWeight: 'bold', marginBottom: '8px'}}>Use Validated Framework</div>
+          {formData.frameworkChoice === 'framework' && (
+            <select
+              value={formData.selectedFramework}
+              onChange={(e) => updateFormData('selectedFramework', e.target.value)}
+              style={{
+                width: '100%',
+                padding: '8px',
+                border: '1px solid #D1D5DB',
+                borderRadius: '6px',
+                marginTop: '8px'
+              }}
+            >
+              <option value="">Select framework...</option>
+              <option value="PAS">PAS (Problem-Agitate-Solution)</option>
+              <option value="AIDA">AIDA (Attention-Interest-Desire-Action)</option>
+              <option value="BAB">Before-After-Bridge</option>
+              <option value="PASTOR">PASTOR (Problem-Amplify-Story-Testimony-Offer-Response)</option>
+            </select>
+          )}
+        </div>
+      </label>
 
-    // ETAPA 7: Configurações Finais
+      <label style={{
+        display: 'flex',
+        gap: '12px',
+        padding: '16px',
+        border: formData.frameworkChoice === 'reference' ? '2px solid #8B5CF6' : '2px solid #E5E7EB',
+        borderRadius: '8px',
+        cursor: 'pointer',
+        backgroundColor: formData.frameworkChoice === 'reference' ? '#F5F3FF' : 'white'
+      }}>
+        <input
+          type="radio"
+          name="frameworkChoice"
+          value="reference"
+          checked={formData.frameworkChoice === 'reference'}
+          onChange={(e) => updateFormData('frameworkChoice', e.target.value)}
+        />
+        <div style={{flex: 1}}>
+          <div style={{fontWeight: 'bold', marginBottom: '8px'}}>Provide Reference Copy</div>
+          <div style={{fontSize: '13px', color: '#6B7280', marginBottom: '8px'}}>
+            Claude will analyze and replicate the structure
+          </div>
+          {formData.frameworkChoice === 'reference' && (
+            <textarea
+              value={formData.referenceCopy}
+              onChange={(e) => updateFormData('referenceCopy', e.target.value)}
+              placeholder="Paste your reference script here..."
+              style={{
+                width: '100%',
+                padding: '12px',
+                border: '1px solid #D1D5DB',
+                borderRadius: '6px',
+                minHeight: '120px',
+                marginTop: '8px',
+                fontSize: '14px',
+                fontFamily: 'monospace'
+              }}
+            />
+          )}
+        </div>
+      </label>
+
+      <label style={{
+        display: 'flex',
+        gap: '12px',
+        padding: '16px',
+        border: formData.frameworkChoice === 'none' ? '2px solid #8B5CF6' : '2px solid #E5E7EB',
+        borderRadius: '8px',
+        cursor: 'pointer',
+        backgroundColor: formData.frameworkChoice === 'none' ? '#F5F3FF' : 'white'
+      }}>
+        <input
+          type="radio"
+          name="frameworkChoice"
+          value="none"
+          checked={formData.frameworkChoice === 'none'}
+          onChange={(e) => updateFormData('frameworkChoice', e.target.value)}
+        />
+        <div style={{flex: 1}}>
+          <div style={{fontWeight: 'bold', marginBottom: '4px'}}>No Framework</div>
+          <div style={{fontSize: '13px', color: '#6B7280'}}>
+            Let Claude decide the best structure
+          </div>
+        </div>
+      </label>
+    </div>
+  );
+}
+    // ETAPA 8: Configurações Finais
     if (currentStep === 7) {
       return (
         <div>
@@ -472,8 +591,8 @@ const CreativeForgeAI = () => {
     'Select Angles',
     'Pains & Benefits',
     'Visual Format',
+    'Framework',
     'Final Settings',
-    'Review',
     'Generate'
   ];
 
