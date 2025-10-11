@@ -276,6 +276,15 @@ Generate the script now.`;
     
     // ETAPA 2: Escolher Persona
     if (currentStep === 2) {
+      if (!Array.isArray(personas) || personas.length === 0) {
+        return (
+          <div style={{textAlign: 'center', padding: '48px'}}>
+            <div style={{fontSize: '48px', marginBottom: '16px'}}>🤖</div>
+            <div style={{fontSize: '18px', fontWeight: 'bold', color: '#6B7280'}}>Loading personas...</div>
+          </div>
+        );
+      }
+      
       return (
         <div style={{display: 'grid', gap: '12px', maxHeight: '500px', overflowY: 'auto', paddingRight: '8px'}}>
           {personas.map(persona => (
