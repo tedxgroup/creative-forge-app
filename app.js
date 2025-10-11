@@ -5,15 +5,26 @@ const BACKEND_URL = 'https://creative-forge-backend-tedxgroup.replit.app';
 
 const CreativeForgeAI = () => {
   const [currentStep, setCurrentStep] = useState(1);
-  const [isGenerating, setIsGenerating] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [loadingMessage, setLoadingMessage] = useState('');
   const [generatedScript, setGeneratedScript] = useState(null);
   
-  const totalSteps = 9;
+  const totalSteps = 10;
+  
+  // Estados de dados gerados pela IA
+  const [personas, setPersonas] = useState([]);
+  const [avatars, setAvatars] = useState([]);
+  const [angles, setAngles] = useState([]);
+  const [tones, setTones] = useState([]);
+  const [pains, setPains] = useState([]);
+  const [benefits, setBenefits] = useState([]);
+  const [formats, setFormats] = useState([]);
   
   const [formData, setFormData] = useState({
     niche: 'Diabetes',
     selectedPersona: null,
     selectedAvatar: null,
+    selectedAngles: [],
     selectedTone: null,
     selectedPains: [],
     selectedBenefits: [],
@@ -24,129 +35,250 @@ const CreativeForgeAI = () => {
     maxWords: 300,
   });
 
-  const diabetesPersonas = [
-    { id: 'scared-mom-40', name: 'Scared Mom 40+', age: 42, gender: 'Female', situation: 'Recently diagnosed pre-diabetic, gained weight after kids, scared of medication', identity: 'Always took care of everyone else, forgot about myself', pain: 'Fear of not seeing grandkids grow up, guilt about neglecting self-care', desire: 'Health/Energy - Want to be there for important moments', consciousness: 2 },
-    { id: 'frustrated-veteran-50', name: 'Frustrated Veteran 50+', age: 54, gender: 'Male', situation: 'Type 2 for 8 years, tried everything, blood sugar still out of control', identity: 'Used to be strong and disciplined, now feel defeated', pain: 'Nothing works anymore, doctors just push more pills, feeling helpless', desire: 'Freedom/Autonomy - Want control back over my body', consciousness: 3 },
-    { id: 'young-professional-35', name: 'Young Professional 35', age: 35, gender: 'Male', situation: 'Pre-diabetic diagnosis shocked him, family history of diabetes', identity: 'Career-focused, thought he was too young for this', pain: 'Terrified of ending up like dad (amputations), no time for complicated diets', desire: 'Status/Confidence - Want to reverse this before it defines me', consciousness: 2 }
-  ];
-
-  const allAvatars = [
-    { id: 'survivor-transformation', name: 'Survivor (Transformation Story)', description: 'Former severe diabetic who reversed it completely', bestFor: ['frustrated-veteran-50'], tone: 'empathetic', emoji: '💪' },
-    { id: 'worried-mother', name: 'Worried Mother/Wife', description: 'Takes care of everyone, now taking care of herself', bestFor: ['scared-mom-40'], tone: 'empathetic', emoji: '👩‍👧' },
-    { id: 'everyday-person', name: 'Everyday Person (Relatable)', description: 'Regular person who found something that works', bestFor: ['young-professional-35'], tone: 'hopeful', emoji: '👤' }
-  ];
-
-  const allTones = [
-    { id: 'empathetic', label: 'Empathetic/Vulnerable', example: 'I\'ve been exactly where you are...' },
-    { id: 'hopeful', label: 'Hopeful/Inspiring', example: 'There\'s a better way...' }
-  ];
-
-  const painsByPersona = {
-    'scared-mom-40': ['Fear of early death', 'Guilt about self-neglect', 'Weight gain after kids', 'No energy for family'],
-    'frustrated-veteran-50': ['Nothing works anymore', 'Blood sugar out of control', 'Feeling defeated'],
-    'young-professional-35': ['Too young for this', 'Family history haunting me', 'No time for complicated diets']
-  };
-
-  const benefitsByPersona = {
-    'scared-mom-40': ['Energy to play with kids', 'Reverse pre-diabetes', 'Lose weight naturally'],
-    'frustrated-veteran-50': ['Stable blood sugar finally', 'Get off some medications', 'Feel in control again'],
-    'young-professional-35': ['Reverse diagnosis before too late', 'Simple routine that fits busy life']
-  };
-
-  const allFormats = [
-    { id: 'talking-broll', name: 'Talking Head + B-roll', difficulty: 'Medium', emoji: '🎬' },
-    { id: 'voiceover-full', name: 'Voiceover + B-roll Full', difficulty: 'Medium', emoji: '🎙️' },
-    { id: 'ugc-simple', name: 'UGC Style (Simple)', difficulty: 'Easy', emoji: '📱' }
-  ];
-
   const updateFormData = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  const generateScript = async () => {
-    setIsGenerating(true);
+  // Gerar Personas ao entrar na Etapa 2
+  const generatePersonas = async () => {
+    if (personas.length > 0) return; // Cache
     
-    const persona = diabetesPersonas.find(p => p.id === formData.selectedPersona);
-    const avatar = allAvatars.find(a => a.id === formData.selectedAvatar);
-    const tone = allTones.find(t => t.id === formData.selectedTone);
+    setIsLoading(true);
+    setLoadingMessage('🤖 IA analisando mercado de Diabetes...\nGerando 25 personas...');
     
-    if (!persona || !avatar || !tone) {
-      alert('Please complete all steps before generating');
-      setIsGenerating(false);
-      return;
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/generate-personas`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ niche: formData.niche })
+      });
+      
+      const data = await response.json();
+      setPersonas(data.personas);
+      console.log('✅ Personas geradas:', data.personas.length);
+    } catch (error) {
+      console.error('❌ Erro:', error);
+      alert('Erro ao gerar personas');
+    } finally {
+      setIsLoading(false);
     }
+  };
+
+  // Gerar Avatares ao selecionar Persona
+  const generateAvatars = async (persona) => {
+    setIsLoading(true);
+    setLoadingMessage('🎭 IA analisando persona...\nGerando avatares personalizados...');
     
-    const selectedPains = formData.selectedPains || [];
-    const selectedBenefits = formData.selectedBenefits || [];
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/generate-avatars`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ persona })
+      });
+      
+      const data = await response.json();
+      setAvatars(data.avatars);
+      console.log('✅ Avatares gerados:', data.avatars.length);
+    } catch (error) {
+      console.error('❌ Erro:', error);
+      alert('Erro ao gerar avatares');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Gerar Ângulos
+  const generateAngles = async (persona) => {
+    setIsLoading(true);
+    setLoadingMessage('🎯 IA identificando ângulos...\nAnalisando psicologia da persona...');
+    
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/generate-angles`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ persona })
+      });
+      
+      const data = await response.json();
+      setAngles(data.angles);
+      console.log('✅ Ângulos gerados:', data.angles.length);
+    } catch (error) {
+      console.error('❌ Erro:', error);
+      alert('Erro ao gerar ângulos');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Gerar Tons
+  const generateTones = async (persona, avatar) => {
+    setIsLoading(true);
+    setLoadingMessage('🎨 IA analisando combinação...\nSugerindo tons narrativos...');
+    
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/generate-tones`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ persona, avatar })
+      });
+      
+      const data = await response.json();
+      setTones(data.tones);
+      console.log('✅ Tons gerados:', data.tones.length);
+    } catch (error) {
+      console.error('❌ Erro:', error);
+      alert('Erro ao gerar tons');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Gerar Dores e Benefícios
+  const generatePainsBenefits = async (persona) => {
+    setIsLoading(true);
+    setLoadingMessage('💔 IA mapeando dores...\n✨ Identificando benefícios...');
+    
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/generate-pains-benefits`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ persona })
+      });
+      
+      const data = await response.json();
+      setPains(data.pains);
+      setBenefits(data.benefits);
+      console.log('✅ Dores/Benefícios gerados');
+    } catch (error) {
+      console.error('❌ Erro:', error);
+      alert('Erro ao gerar dores/benefícios');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Sugerir Formatos
+  const suggestFormats = async (persona, avatar) => {
+    setIsLoading(true);
+    setLoadingMessage('🎬 IA analisando preferências de mídia...\nSugerindo formatos específicos...');
+    
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/suggest-formats`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ persona, avatar })
+      });
+      
+      const data = await response.json();
+      setFormats(data.formats);
+      console.log('✅ Formatos sugeridos:', data.formats.length);
+    } catch (error) {
+      console.error('❌ Erro:', error);
+      alert('Erro ao sugerir formatos');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Gerar Script Final
+  const generateScript = async () => {
+    setIsLoading(true);
+    setLoadingMessage('📝 Claude está escrevendo seu script...\nIsto pode levar 15-30 segundos...');
+    
+    const persona = personas.find(p => p.id === formData.selectedPersona);
+    const avatar = avatars.find(a => a.id === formData.selectedAvatar);
+    const tone = tones.find(t => t.id === formData.selectedTone);
     
     const prompt = `You are an elite Direct Response copywriter specializing in diabetes supplements for the US market.
 
 PERSONA PROFILE:
-- Name: ${persona.name}
-- Age: ${persona.age}, ${persona.gender}
-- Situation: ${persona.situation}
-- Core Pain: ${persona.pain}
+${JSON.stringify(persona, null, 2)}
 
 CREATIVE ELEMENTS:
-- Avatar: ${avatar.name}
+- Avatar: ${avatar.name} - ${avatar.description}
 - Tone: ${tone.label}
-- Format: ${formData.selectedFormat || 'Standard'}
-- Pains: ${selectedPains.join(', ')}
-- Benefits: ${selectedBenefits.join(', ')}
+- Format: ${formData.selectedFormat}
+- Selected Angles: ${formData.selectedAngles.join(', ')}
+- Selected Pains: ${formData.selectedPains.join(', ')}
+- Selected Benefits: ${formData.selectedBenefits.join(', ')}
 
 ${formData.frameworkChoice === 'framework' ? `Framework: ${formData.selectedFramework}` : ''}
+${formData.frameworkChoice === 'reference' ? `REFERENCE COPY:\n${formData.referenceCopy}` : ''}
 
 REQUIREMENTS:
 1. English only (US market)
 2. Maximum ${formData.maxWords} words
 3. TWO hooks (one open, one closed)
-4. Pure text - NO formatting
+4. Pure text - NO formatting, NO brackets, NO stage directions
 
 Generate the script now.`;
 
     try {
-      console.log('🚀 Calling backend:', BACKEND_URL);
-      
       const response = await fetch(`${BACKEND_URL}/api/generate-script`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ prompt })
       });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Backend error');
-      }
-
-      const data = await response.json();
-      console.log('✅ Script generated successfully!');
-      setGeneratedScript(data.content[0].text);
       
+      const data = await response.json();
+      setGeneratedScript(data.content[0].text);
+      console.log('✅ Script gerado!');
     } catch (error) {
-      console.error('❌ Error:', error);
-      alert(`Error: ${error.message}\n\nCheck console for details.`);
-      setGeneratedScript(`ERROR: ${error.message}`);
+      console.error('❌ Erro:', error);
+      alert('Erro ao gerar script');
     } finally {
-      setIsGenerating(false);
+      setIsLoading(false);
     }
   };
 
+  // Auto-gerar quando necessário
+  useEffect(() => {
+    if (currentStep === 2 && personas.length === 0) {
+      generatePersonas();
+    }
+  }, [currentStep]);
+
+  useEffect(() => {
+    if (formData.selectedPersona && avatars.length === 0) {
+      const persona = personas.find(p => p.id === formData.selectedPersona);
+      if (persona) {
+        generateAvatars(persona);
+        generateAngles(persona);
+        generatePainsBenefits(persona);
+      }
+    }
+  }, [formData.selectedPersona]);
+
+  useEffect(() => {
+    if (formData.selectedAvatar && tones.length === 0) {
+      const persona = personas.find(p => p.id === formData.selectedPersona);
+      const avatar = avatars.find(a => a.id === formData.selectedAvatar);
+      if (persona && avatar) {
+        generateTones(persona, avatar);
+        suggestFormats(persona, avatar);
+      }
+    }
+  }, [formData.selectedAvatar]);
+
   const renderStep = () => {
+    // ETAPA 1: Nicho
     if (currentStep === 1) {
       return (
         <div className="space-y-6">
-          <div style={{backgroundColor: '#EFF6FF', padding: '24px', borderRadius: '8px', border: '2px solid #BFDBFE'}}>
+          <div style={{backgroundColor: '#EFF6FF', padding: '24px', borderRadius: '12px', border: '2px solid #BFDBFE'}}>
             <h3 style={{fontWeight: 'bold', fontSize: '18px', marginBottom: '8px'}}>Selected Niche</h3>
-            <div style={{fontSize: '30px', fontWeight: 'bold', color: '#2563EB'}}>Diabetes</div>
+            <div style={{fontSize: '32px', fontWeight: 'bold', color: '#2563EB'}}>💉 Diabetes</div>
+            <p style={{fontSize: '14px', color: '#6B7280', marginTop: '8px'}}>Specialized for the US market</p>
           </div>
         </div>
       );
     }
     
+    // ETAPA 2: Escolher Persona
     if (currentStep === 2) {
       return (
-        <div style={{display: 'grid', gap: '12px'}}>
-          {diabetesPersonas.map(persona => (
+        <div style={{display: 'grid', gap: '12px', maxHeight: '500px', overflowY: 'auto', paddingRight: '8px'}}>
+          {personas.map(persona => (
             <div
               key={persona.id}
               onClick={() => updateFormData('selectedPersona', persona.id)}
@@ -155,21 +287,45 @@ Generate the script now.`;
                 border: formData.selectedPersona === persona.id ? '2px solid #3B82F6' : '2px solid #E5E7EB',
                 borderRadius: '8px',
                 cursor: 'pointer',
-                backgroundColor: formData.selectedPersona === persona.id ? '#EFF6FF' : 'white'
+                backgroundColor: formData.selectedPersona === persona.id ? '#EFF6FF' : 'white',
+                transition: 'all 0.2s'
               }}
             >
-              <div style={{fontWeight: 'bold', marginBottom: '4px'}}>{persona.name}</div>
-              <div style={{fontSize: '14px', color: '#6B7280'}}>{persona.situation}</div>
+              <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'start', marginBottom: '8px'}}>
+                <div style={{fontWeight: 'bold', fontSize: '16px'}}>{persona.name}</div>
+                <div style={{fontSize: '12px', backgroundColor: '#F3F4F6', padding: '4px 8px', borderRadius: '4px'}}>
+                  {persona.age}yo {persona.gender === 'Male' ? '♂' : '♀'}
+                </div>
+              </div>
+              <div style={{fontSize: '14px', color: '#4B5563', marginBottom: '8px'}}>{persona.situation}</div>
+              <div style={{fontSize: '13px', color: '#6B7280'}}>
+                <strong>Pain:</strong> {persona.pain}
+              </div>
+              <div style={{display: 'flex', gap: '8px', marginTop: '8px', flexWrap: 'wrap'}}>
+                <span style={{fontSize: '11px', backgroundColor: '#DDD6FE', color: '#5B21B6', padding: '2px 8px', borderRadius: '12px'}}>
+                  Stage {persona.consciousness}/5
+                </span>
+                <span style={{fontSize: '11px', backgroundColor: '#D1FAE5', color: '#065F46', padding: '2px 8px', borderRadius: '12px'}}>
+                  {persona.desire.split(' - ')[0]}
+                </span>
+              </div>
             </div>
           ))}
         </div>
       );
     }
 
+    // ETAPA 3: Escolher Avatar
     if (currentStep === 3) {
       return (
         <div style={{display: 'grid', gap: '16px'}}>
-          {allAvatars.map(avatar => (
+          <div style={{backgroundColor: '#FEF3C7', padding: '12px', borderRadius: '8px', border: '2px solid #FCD34D'}}>
+            <p style={{fontSize: '14px', color: '#92400E'}}>
+              ⭐ <strong>Primeiro avatar é CONTROLE (Celebridade)</strong> - IA escolheu baseado na persona
+            </p>
+          </div>
+          
+          {avatars.map((avatar, idx) => (
             <div
               key={avatar.id}
               onClick={() => updateFormData('selectedAvatar', avatar.id)}
@@ -178,26 +334,97 @@ Generate the script now.`;
                 border: formData.selectedAvatar === avatar.id ? '2px solid #10B981' : '2px solid #E5E7EB',
                 borderRadius: '8px',
                 cursor: 'pointer',
-                backgroundColor: formData.selectedAvatar === avatar.id ? '#ECFDF5' : 'white'
+                backgroundColor: formData.selectedAvatar === avatar.id ? '#ECFDF5' : 'white',
+                position: 'relative'
               }}
             >
-              <div style={{fontSize: '32px', marginBottom: '8px'}}>{avatar.emoji}</div>
-              <div style={{fontWeight: 'bold', marginBottom: '4px'}}>{avatar.name}</div>
-              <div style={{fontSize: '12px', color: '#6B7280'}}>{avatar.description}</div>
+              {avatar.isCelebrity && (
+                <div style={{position: 'absolute', top: '8px', right: '8px', backgroundColor: '#FCD34D', color: '#92400E', fontSize: '11px', fontWeight: 'bold', padding: '4px 8px', borderRadius: '12px'}}>
+                  CONTROLE ⭐
+                </div>
+              )}
+              <div style={{display: 'flex', gap: '12px', alignItems: 'start'}}>
+                <div style={{fontSize: '40px'}}>{avatar.emoji}</div>
+                <div style={{flex: 1}}>
+                  <div style={{fontWeight: 'bold', fontSize: '16px', marginBottom: '4px'}}>{avatar.name}</div>
+                  <div style={{fontSize: '13px', color: '#6B7280', marginBottom: '8px'}}>{avatar.description}</div>
+                  <div style={{fontSize: '12px', color: '#10B981', fontStyle: 'italic'}}>
+                    💡 {avatar.whyRecommended}
+                  </div>
+                  <div style={{marginTop: '8px', fontSize: '12px', fontWeight: 'bold', color: '#059669'}}>
+                    Conversion Score: {avatar.conversionScore}/10
+                  </div>
+                </div>
+              </div>
             </div>
           ))}
         </div>
       );
     }
 
+    // ETAPA 4: Escolher Ângulos
     if (currentStep === 4) {
       return (
+        <div style={{display: 'grid', gap: '12px', maxHeight: '500px', overflowY: 'auto'}}>
+          <div style={{backgroundColor: '#FEF2F2', padding: '12px', borderRadius: '8px', border: '1px solid #FECACA'}}>
+            <p style={{fontSize: '14px', color: '#991B1B'}}>
+              🎯 Selecione 1-3 ângulos que mais ressoam com a persona
+            </p>
+          </div>
+          
+          {angles.map(angle => (
+            <label
+              key={angle.id}
+              style={{
+                display: 'flex',
+                gap: '12px',
+                padding: '16px',
+                border: (formData.selectedAngles || []).includes(angle.id) ? '2px solid #F59E0B' : '2px solid #E5E7EB',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                backgroundColor: (formData.selectedAngles || []).includes(angle.id) ? '#FEF3C7' : 'white'
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={(formData.selectedAngles || []).includes(angle.id)}
+                onChange={(e) => {
+                  const current = formData.selectedAngles || [];
+                  const updated = e.target.checked
+                    ? [...current, angle.id]
+                    : current.filter(a => a !== angle.id);
+                  updateFormData('selectedAngles', updated);
+                }}
+                style={{marginTop: '4px'}}
+              />
+              <div style={{flex: 1}}>
+                <div style={{fontWeight: 'bold', fontSize: '14px', marginBottom: '4px'}}>
+                  {angle.type} - Score: {angle.effectivenessScore}/10
+                </div>
+                <div style={{fontSize: '13px', color: '#4B5563', fontStyle: 'italic', marginBottom: '8px'}}>
+                  "{angle.hookExample}"
+                </div>
+                <div style={{fontSize: '12px', color: '#6B7280'}}>
+                  💡 {angle.why}
+                </div>
+              </div>
+            </label>
+          ))}
+        </div>
+      );
+    }
+
+    // ETAPA 5: Escolher Tom
+    if (currentStep === 5) {
+      return (
         <div style={{display: 'grid', gap: '12px'}}>
-          {allTones.map(tone => (
-            <div
+          {tones.map(tone => (
+            <label
               key={tone.id}
               onClick={() => updateFormData('selectedTone', tone.id)}
               style={{
+                display: 'flex',
+                gap: '12px',
                 padding: '16px',
                 border: formData.selectedTone === tone.id ? '2px solid #8B5CF6' : '2px solid #E5E7EB',
                 borderRadius: '8px',
@@ -205,22 +432,36 @@ Generate the script now.`;
                 backgroundColor: formData.selectedTone === tone.id ? '#F5F3FF' : 'white'
               }}
             >
-              <div style={{fontWeight: 'bold'}}>{tone.label}</div>
-              <div style={{fontSize: '14px', color: '#6B7280', fontStyle: 'italic'}}>Example: {tone.example}</div>
-            </div>
+              <input
+                type="radio"
+                name="tone"
+                checked={formData.selectedTone === tone.id}
+                onChange={() => {}}
+                style={{marginTop: '4px'}}
+              />
+              <div style={{flex: 1}}>
+                <div style={{fontWeight: 'bold', fontSize: '16px', marginBottom: '4px'}}>
+                  {tone.label} - {tone.effectivenessScore}/10
+                </div>
+                <div style={{fontSize: '13px', color: '#6B7280', fontStyle: 'italic', marginBottom: '8px'}}>
+                  Example: "{tone.example}"
+                </div>
+                <div style={{fontSize: '12px', color: '#8B5CF6'}}>
+                  💡 {tone.reasoning}
+                </div>
+              </div>
+            </label>
           ))}
         </div>
       );
     }
 
-    if (currentStep === 5) {
-      const pains = painsByPersona[formData.selectedPersona] || [];
-      const benefits = benefitsByPersona[formData.selectedPersona] || [];
-      
+    // ETAPA 6: Selecionar Dores e Benefícios
+    if (currentStep === 6) {
       return (
         <div style={{display: 'grid', gap: '24px'}}>
-          <div style={{backgroundColor: '#FEF2F2', padding: '16px', borderRadius: '8px', border: '1px solid #FECACA'}}>
-            <h3 style={{fontWeight: 'bold', fontSize: '16px', marginBottom: '12px', color: '#DC2626'}}>🎯 Pains</h3>
+          <div style={{backgroundColor: '#FEF2F2', padding: '16px', borderRadius: '8px'}}>
+            <h3 style={{fontWeight: 'bold', fontSize: '16px', marginBottom: '12px', color: '#DC2626'}}>💔 Dores Específicas</h3>
             <div style={{display: 'grid', gap: '8px'}}>
               {pains.map(pain => (
                 <label key={pain} style={{display: 'flex', alignItems: 'center', gap: '8px', padding: '8px', cursor: 'pointer'}}>
@@ -229,9 +470,7 @@ Generate the script now.`;
                     checked={(formData.selectedPains || []).includes(pain)}
                     onChange={(e) => {
                       const current = formData.selectedPains || [];
-                      const updated = e.target.checked 
-                        ? [...current, pain]
-                        : current.filter(p => p !== pain);
+                      const updated = e.target.checked ? [...current, pain] : current.filter(p => p !== pain);
                       updateFormData('selectedPains', updated);
                     }}
                   />
@@ -241,8 +480,8 @@ Generate the script now.`;
             </div>
           </div>
           
-          <div style={{backgroundColor: '#F0FDF4', padding: '16px', borderRadius: '8px', border: '1px solid #BBF7D0'}}>
-            <h3 style={{fontWeight: 'bold', fontSize: '16px', marginBottom: '12px', color: '#16A34A'}}>✨ Benefits</h3>
+          <div style={{backgroundColor: '#F0FDF4', padding: '16px', borderRadius: '8px'}}>
+            <h3 style={{fontWeight: 'bold', fontSize: '16px', marginBottom: '12px', color: '#16A34A'}}>✨ Benefícios Específicos</h3>
             <div style={{display: 'grid', gap: '8px'}}>
               {benefits.map(benefit => (
                 <label key={benefit} style={{display: 'flex', alignItems: 'center', gap: '8px', padding: '8px', cursor: 'pointer'}}>
@@ -251,9 +490,7 @@ Generate the script now.`;
                     checked={(formData.selectedBenefits || []).includes(benefit)}
                     onChange={(e) => {
                       const current = formData.selectedBenefits || [];
-                      const updated = e.target.checked 
-                        ? [...current, benefit]
-                        : current.filter(b => b !== benefit);
+                      const updated = e.target.checked ? [...current, benefit] : current.filter(b => b !== benefit);
                       updateFormData('selectedBenefits', updated);
                     }}
                   />
@@ -266,44 +503,58 @@ Generate the script now.`;
       );
     }
 
-    if (currentStep === 6) {
+    // ETAPA 7: Escolher Formato Visual
+    if (currentStep === 7) {
       return (
-        <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px'}}>
-          {allFormats.map(format => (
+        <div style={{display: 'grid', gap: '12px', maxHeight: '500px', overflowY: 'auto'}}>
+          <div style={{backgroundColor: '#DBEAFE', padding: '12px', borderRadius: '8px'}}>
+            <p style={{fontSize: '14px', color: '#1E40AF'}}>
+              🎬 IA sugeriu formatos ESPECÍFICOS baseados na persona (incluindo lip-sync de programas reais)
+            </p>
+          </div>
+          
+          {formats.map(format => (
             <div
               key={format.id}
-              onClick={() => updateFormData('selectedFormat', format.id)}
+              onClick={() => updateFormData('selectedFormat', format.name)}
               style={{
                 padding: '16px',
-                border: formData.selectedFormat === format.id ? '2px solid #F59E0B' : '2px solid #E5E7EB',
+                border: formData.selectedFormat === format.name ? '2px solid #3B82F6' : '2px solid #E5E7EB',
                 borderRadius: '8px',
                 cursor: 'pointer',
-                backgroundColor: formData.selectedFormat === format.id ? '#FEF3C7' : 'white',
-                textAlign: 'center'
+                backgroundColor: formData.selectedFormat === format.name ? '#EFF6FF' : 'white'
               }}
             >
-              <div style={{fontSize: '32px', marginBottom: '8px'}}>{format.emoji}</div>
-              <div style={{fontWeight: 'bold', fontSize: '14px'}}>{format.name}</div>
-              <div style={{fontSize: '12px', marginTop: '4px', color: '#6B7280'}}>{format.difficulty}</div>
+              <div style={{display: 'flex', gap: '12px', alignItems: 'start'}}>
+                <div style={{fontSize: '32px'}}>{format.emoji}</div>
+                <div style={{flex: 1}}>
+                  <div style={{fontWeight: 'bold', fontSize: '16px', marginBottom: '4px'}}>{format.name}</div>
+                  <div style={{fontSize: '13px', color: '#4B5563', marginBottom: '8px'}}>{format.description}</div>
+                  {format.specificExample && (
+                    <div style={{fontSize: '12px', color: '#059669', fontStyle: 'italic', marginBottom: '8px'}}>
+                      💡 {format.specificExample}
+                    </div>
+                  )}
+                  <div style={{display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px'}}>
+                    <span style={{fontSize: '11px', backgroundColor: '#DBEAFE', padding: '4px 8px', borderRadius: '12px'}}>
+                      {format.platformBestFor}
+                    </span>
+                    <span style={{fontSize: '11px', backgroundColor: format.difficulty === 'Easy' ? '#D1FAE5' : format.difficulty === 'Medium' ? '#FEF3C7' : '#FEE2E2', padding: '4px 8px', borderRadius: '12px'}}>
+                      {format.difficulty}
+                    </span>
+                    <span style={{fontSize: '11px', backgroundColor: '#D1FAE5', fontWeight: 'bold', padding: '4px 8px', borderRadius: '12px'}}>
+                      Score: {format.conversionScore}/10
+                    </span>
+                  </div>
+                </div>
+              </div>
             </div>
           ))}
         </div>
       );
     }
 
-    if (currentStep === 7) {
-      return (
-        <div style={{padding: '24px', backgroundColor: '#EFF6FF', borderRadius: '8px'}}>
-          <h3 style={{fontWeight: 'bold', fontSize: '18px', marginBottom: '12px'}}>📢 Hook Strategy</h3>
-          <p style={{fontSize: '14px', color: '#4B5563'}}>Every ad will generate TWO hooks automatically:</p>
-          <ul style={{marginTop: '12px', marginLeft: '20px', fontSize: '14px', lineHeight: '1.6'}}>
-            <li><strong>Hook 1 (Open):</strong> Maximum reach, curiosity-driven</li>
-            <li><strong>Hook 2 (Closed):</strong> Qualifies audience, mentions persona</li>
-          </ul>
-        </div>
-      );
-    }
-
+    // ETAPA 8: Framework
     if (currentStep === 8) {
       return (
         <div style={{display: 'grid', gap: '16px'}}>
@@ -323,228 +574,117 @@ Generate the script now.`;
               onChange={(e) => updateFormData('frameworkChoice', e.target.value)}
             />
             <div style={{flex: 1}}>
-              <div style={{fontWeight: 'bold', marginBottom: '4px'}}>Use Validated Framework</div>
-              <div style={{fontSize: '14px', color: '#6B7280', marginBottom: '12px'}}>Choose from proven copywriting frameworks</div>
-              
+              <div style={{fontWeight: 'bold', marginBottom: '8px'}}>Use Validated Framework</div>
               {formData.frameworkChoice === 'framework' && (
                 <select
                   value={formData.selectedFramework}
                   onChange={(e) => updateFormData('selectedFramework', e.target.value)}
                   style={{width: '100%', padding: '8px', border: '1px solid #D1D5DB', borderRadius: '6px'}}
                 >
-                  <option value="">Select framework...</option>
-                  <option value="PAS">PAS (Problem-Agitate-Solution)</option>
-                  <option value="AIDA">AIDA (Attention-Interest-Desire-Action)</option>
+                  <option value="">Select...</option>
+                  <option value="PAS">PAS</option>
+                  <option value="AIDA">AIDA</option>
                   <option value="BAB">Before-After-Bridge</option>
                 </select>
               )}
             </div>
           </label>
-          
-          <label style={{
-            display: 'flex',
-            gap: '12px',
-            padding: '16px',
-            border: formData.frameworkChoice === 'reference' ? '2px solid #8B5CF6' : '2px solid #E5E7EB',
-            borderRadius: '8px',
-            cursor: 'pointer'
-          }}>
-            <input
-              type="radio"
-              name="frameworkChoice"
-              value="reference"
-              checked={formData.frameworkChoice === 'reference'}
-              onChange={(e) => updateFormData('frameworkChoice', e.target.value)}
-            />
-            <div style={{flex: 1}}>
-              <div style={{fontWeight: 'bold', marginBottom: '4px'}}>Model Reference Copy</div>
-              <div style={{fontSize: '14px', color: '#6B7280', marginBottom: '12px'}}>Paste winning ad - AI analyzes structure</div>
-              
-              {formData.frameworkChoice === 'reference' && (
-                <textarea
-                  value={formData.referenceCopy}
-                  onChange={(e) => updateFormData('referenceCopy', e.target.value)}
-                  style={{width: '100%', padding: '12px', border: '1px solid #D1D5DB', borderRadius: '6px', fontFamily: 'monospace', fontSize: '13px'}}
-                  rows="8"
-                  placeholder="Paste reference copy here..."
-                />
-              )}
-            </div>
-          </label>
         </div>
       );
     }
 
+    // ETAPA 9: Configurações Finais
     if (currentStep === 9) {
       return (
-        <div style={{display: 'grid', gap: '24px'}}>
-          <div>
-            <label style={{display: 'block', fontWeight: '500', marginBottom: '8px'}}>Maximum Word Count: {formData.maxWords}</label>
-            <input
-              type="range"
-              min="100"
-              max="500"
-              step="50"
-              value={formData.maxWords}
-              onChange={(e) => updateFormData('maxWords', parseInt(e.target.value))}
-              style={{width: '100%'}}
-            />
-            <div style={{display: 'flex', gap: '8px', marginTop: '8px'}}>
-              {[150, 250, 300, 400, 500].map(count => (
-                <button
-                  key={count}
-                  onClick={() => updateFormData('maxWords', count)}
-                  style={{
-                    padding: '6px 12px',
-                    borderRadius: '6px',
-                    border: 'none',
-                    cursor: 'pointer',
-                    backgroundColor: formData.maxWords === count ? '#3B82F6' : '#E5E7EB',
-                    color: formData.maxWords === count ? 'white' : 'black',
-                    fontSize: '14px'
-                  }}
-                >
-                  {count}
-                </button>
-              ))}
-            </div>
-          </div>
-          
-          <div style={{backgroundColor: '#ECFDF5', padding: '16px', borderRadius: '8px', border: '1px solid #BBF7D0'}}>
-            <p style={{fontSize: '14px', color: '#16A34A'}}>✅ Ready to generate! Review your selections on the next page.</p>
-          </div>
+        <div>
+          <label style={{display: 'block', marginBottom: '8px'}}>Max Words: {formData.maxWords}</label>
+          <input
+            type="range"
+            min="100"
+            max="500"
+            step="50"
+            value={formData.maxWords}
+            onChange={(e) => updateFormData('maxWords', parseInt(e.target.value))}
+            style={{width: '100%'}}
+          />
         </div>
       );
     }
-    
-    return <div style={{textAlign: 'center', padding: '32px'}}>Step {currentStep} - In Progress...</div>;
+
+    return <div>Step {currentStep}</div>;
   };
 
   const stepTitles = [
-    'Niche Selection',
+    'Niche',
     'Choose Persona',
     'Select Avatar',
+    'Select Angles',
     'Choose Tone',
     'Pains & Benefits',
     'Visual Format',
-    'Hook Strategy',
-    'Framework Choice',
-    'Final Settings'
+    'Framework',
+    'Final Settings',
+    'Generate'
   ];
 
+  // Review Page
   if (currentStep === totalSteps) {
-    const persona = diabetesPersonas.find(p => p.id === formData.selectedPersona);
-    const avatar = allAvatars.find(a => a.id === formData.selectedAvatar);
-    const tone = allTones.find(t => t.id === formData.selectedTone);
+    const persona = personas.find(p => p.id === formData.selectedPersona);
+    const avatar = avatars.find(a => a.id === formData.selectedAvatar);
     
     return (
-      <div style={{minHeight: '100vh', background: 'linear-gradient(to bottom right, #EFF6FF, #F5F3FF)', padding: '32px'}}>
+      <div style={{minHeight: '100vh', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', padding: '32px'}}>
         <div style={{maxWidth: '1024px', margin: '0 auto'}}>
-          <div style={{backgroundColor: 'white', borderRadius: '12px', boxShadow: '0 10px 30px rgba(0,0,0,0.1)', padding: '32px', marginBottom: '24px'}}>
-            <h2 style={{fontSize: '30px', fontWeight: 'bold', marginBottom: '24px', textAlign: 'center'}}>📋 Review</h2>
+          <div style={{backgroundColor: 'white', borderRadius: '16px', boxShadow: '0 20px 60px rgba(0,0,0,0.3)', padding: '32px'}}>
+            <h2 style={{fontSize: '32px', fontWeight: 'bold', marginBottom: '24px', textAlign: 'center'}}>✨ Review & Generate</h2>
             
-            <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '16px', marginBottom: '24px'}}>
-              <div style={{backgroundColor: '#EFF6FF', padding: '16px', borderRadius: '8px'}}>
-                <h3 style={{fontWeight: 'bold', color: '#3B82F6', marginBottom: '8px'}}>PERSONA</h3>
-                <div style={{fontSize: '14px'}}>
-                  <div style={{fontWeight: 'bold'}}>{persona?.name}</div>
-                  <div>{persona?.age}yo {persona?.gender}</div>
-                </div>
-              </div>
-              
-              <div style={{backgroundColor: '#ECFDF5', padding: '16px', borderRadius: '8px'}}>
-                <h3 style={{fontWeight: 'bold', color: '#10B981', marginBottom: '8px'}}>AVATAR</h3>
-                <div style={{fontSize: '14px'}}>
-                  <div style={{fontWeight: 'bold'}}>{avatar?.name}</div>
-                </div>
-              </div>
-              
-              <div style={{backgroundColor: '#F5F3FF', padding: '16px', borderRadius: '8px'}}>
-                <h3 style={{fontWeight: 'bold', color: '#8B5CF6', marginBottom: '8px'}}>SETTINGS</h3>
-                <div style={{fontSize: '14px'}}>
-                  <div>Max Words: {formData.maxWords}</div>
-                  <div>Tone: {tone?.label}</div>
-                </div>
+            <div style={{backgroundColor: '#F9FAFB', padding: '16px', borderRadius: '12px', marginBottom: '24px'}}>
+              <h3 style={{fontWeight: 'bold', marginBottom: '12px'}}>Selected:</h3>
+              <div style={{fontSize: '14px', lineHeight: '1.8'}}>
+                • Persona: {persona?.name}<br/>
+                • Avatar: {avatar?.name} {avatar?.isCelebrity ? '⭐' : ''}<br/>
+                • Angles: {formData.selectedAngles?.length || 0}<br/>
+                • Format: {formData.selectedFormat}
               </div>
             </div>
             
-            <div style={{display: 'grid', gap: '12px'}}>
-              <button
-                onClick={generateScript}
-                disabled={isGenerating}
-                style={{
-                  width: '100%',
-                  background: 'linear-gradient(to right, #3B82F6, #8B5CF6)',
-                  color: 'white',
-                  padding: '16px',
-                  borderRadius: '12px',
-                  border: 'none',
-                  fontWeight: 'bold',
-                  fontSize: '20px',
-                  cursor: isGenerating ? 'not-allowed' : 'pointer',
-                  opacity: isGenerating ? 0.7 : 1
-                }}
-              >
-                {isGenerating ? '⏳ Generating...' : '✨ GENERATE SCRIPT'}
-              </button>
-              
-              <button
-                onClick={() => setCurrentStep(1)}
-                style={{
-                  width: '100%',
-                  backgroundColor: '#E5E7EB',
-                  color: '#374151',
-                  padding: '12px',
-                  borderRadius: '8px',
-                  border: 'none',
-                  fontWeight: '500',
-                  cursor: 'pointer'
-                }}
-              >
-                ← Back to Edit
-              </button>
-            </div>
+            <button
+              onClick={generateScript}
+              disabled={isLoading}
+              style={{
+                width: '100%',
+                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                color: 'white',
+                padding: '20px',
+                borderRadius: '12px',
+                border: 'none',
+                fontSize: '20px',
+                fontWeight: 'bold',
+                cursor: isLoading ? 'not-allowed' : 'pointer',
+                opacity: isLoading ? 0.7 : 1
+              }}
+            >
+              {isLoading ? '⏳ Generating...' : '🚀 GENERATE SCRIPT'}
+            </button>
           </div>
           
           {generatedScript && (
-            <div style={{backgroundColor: 'white', borderRadius: '12px', boxShadow: '0 10px 30px rgba(0,0,0,0.1)', padding: '32px'}}>
-              <h3 style={{fontSize: '24px', fontWeight: 'bold', marginBottom: '16px', color: '#10B981', display: 'flex', alignItems: 'center', gap: '8px'}}>
-                ✅ Script Generated Successfully
-              </h3>
-              
+            <div style={{backgroundColor: 'white', borderRadius: '16px', padding: '32px', marginTop: '24px'}}>
+              <h3 style={{fontSize: '24px', fontWeight: 'bold', color: '#10B981', marginBottom: '16px'}}>✅ Script Generated!</h3>
               <textarea
                 value={generatedScript}
                 onChange={(e) => setGeneratedScript(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '16px',
-                  border: '2px solid #BBF7D0',
-                  borderRadius: '8px',
-                  fontSize: '14px',
-                  lineHeight: '1.6',
-                  fontFamily: 'Georgia, serif'
-                }}
+                style={{width: '100%', padding: '16px', border: '2px solid #D1FAE5', borderRadius: '8px', fontSize: '14px', fontFamily: 'Georgia, serif', lineHeight: '1.6'}}
                 rows="20"
               />
-              
               <button
                 onClick={() => {
                   navigator.clipboard.writeText(generatedScript);
-                  alert('Script copied to clipboard!');
+                  alert('Copied!');
                 }}
-                style={{
-                  marginTop: '16px',
-                  width: '100%',
-                  backgroundColor: '#10B981',
-                  color: 'white',
-                  padding: '12px',
-                  borderRadius: '8px',
-                  border: 'none',
-                  fontWeight: 'bold',
-                  cursor: 'pointer'
-                }}
+                style={{marginTop: '16px', width: '100%', backgroundColor: '#10B981', color: 'white', padding: '12px', borderRadius: '8px', border: 'none', fontWeight: 'bold', cursor: 'pointer'}}
               >
-                📋 Copy Script to Clipboard
+                📋 Copy to Clipboard
               </button>
             </div>
           )}
@@ -555,31 +695,31 @@ Generate the script now.`;
 
   return (
     <div style={{minHeight: '100vh', backgroundColor: '#F9FAFB'}}>
-      <header style={{background: 'linear-gradient(to right, #3B82F6, #8B5CF6)', color: 'white', padding: '16px'}}>
+      {isLoading && (
+        <div style={{position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999}}>
+          <div style={{backgroundColor: 'white', padding: '32px', borderRadius: '16px', textAlign: 'center', maxWidth: '400px'}}>
+            <div style={{fontSize: '48px', marginBottom: '16px'}}>🤖</div>
+            <div style={{fontSize: '18px', fontWeight: 'bold', marginBottom: '8px'}}>AI Working...</div>
+            <div style={{fontSize: '14px', color: '#6B7280', whiteSpace: 'pre-line'}}>{loadingMessage}</div>
+          </div>
+        </div>
+      )}
+      
+      <header style={{background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', padding: '20px'}}>
         <div style={{maxWidth: '1280px', margin: '0 auto'}}>
-          <h1 style={{fontSize: '24px', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '8px'}}>
-            ✨ Creative Forge AI
-          </h1>
-          <p style={{fontSize: '14px', opacity: 0.9}}>AI-Powered Direct Response Consultant</p>
+          <h1 style={{fontSize: '28px', fontWeight: 'bold'}}>✨ Creative Forge AI</h1>
+          <p style={{fontSize: '14px', opacity: 0.9}}>AI-Powered Consultive System</p>
         </div>
       </header>
 
       <div style={{backgroundColor: 'white', boxShadow: '0 2px 4px rgba(0,0,0,0.1)'}}>
         <div style={{maxWidth: '1280px', margin: '0 auto', padding: '16px'}}>
-          <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px'}}>
+          <div style={{marginBottom: '8px', display: 'flex', justifyContent: 'space-between'}}>
             <span style={{fontSize: '14px', fontWeight: '500'}}>Step {currentStep} of {totalSteps}</span>
             <span style={{fontSize: '14px', color: '#6B7280'}}>{Math.round((currentStep / totalSteps) * 100)}%</span>
           </div>
           <div style={{width: '100%', backgroundColor: '#E5E7EB', borderRadius: '9999px', height: '8px'}}>
-            <div 
-              style={{
-                background: 'linear-gradient(to right, #3B82F6, #8B5CF6)',
-                height: '8px',
-                borderRadius: '9999px',
-                width: `${(currentStep / totalSteps) * 100}%`,
-                transition: 'width 0.3s'
-              }}
-            />
+            <div style={{background: 'linear-gradient(90deg, #667eea 0%, #764ba2 100%)', height: '8px', borderRadius: '9999px', width: `${(currentStep / totalSteps) * 100}%`, transition: 'width 0.3s'}} />
           </div>
         </div>
       </div>
@@ -594,30 +734,14 @@ Generate the script now.`;
             <button
               onClick={() => setCurrentStep(Math.max(1, currentStep - 1))}
               disabled={currentStep === 1}
-              style={{
-                padding: '12px 24px',
-                backgroundColor: '#E5E7EB',
-                borderRadius: '8px',
-                border: 'none',
-                fontWeight: '500',
-                cursor: currentStep === 1 ? 'not-allowed' : 'pointer',
-                opacity: currentStep === 1 ? 0.5 : 1
-              }}
+              style={{padding: '12px 24px', backgroundColor: '#E5E7EB', borderRadius: '8px', border: 'none', fontWeight: '500', cursor: currentStep === 1 ? 'not-allowed' : 'pointer', opacity: currentStep === 1 ? 0.5 : 1}}
             >
               ← Back
             </button>
             
             <button
               onClick={() => setCurrentStep(Math.min(totalSteps, currentStep + 1))}
-              style={{
-                padding: '12px 24px',
-                background: 'linear-gradient(to right, #3B82F6, #8B5CF6)',
-                color: 'white',
-                borderRadius: '8px',
-                border: 'none',
-                fontWeight: '500',
-                cursor: 'pointer'
-              }}
+              style={{padding: '12px 24px', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', borderRadius: '8px', border: 'none', fontWeight: '500', cursor: 'pointer'}}
             >
               Next →
             </button>
