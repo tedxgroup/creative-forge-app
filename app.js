@@ -1,16 +1,26 @@
 const renderStep = () => {
-  // ETAPA 1: Nicho
-  if (currentStep === 1) {
+  try {
+    console.log('Step atual:', currentStep);
+    
+    // Teste básico
     return (
-      <div className="space-y-6">
-        <div style={{backgroundColor: '#EFF6FF', padding: '24px', borderRadius: '12px', border: '2px solid #BFDBFE'}}>
-          <h3 style={{fontWeight: 'bold', fontSize: '18px', marginBottom: '8px'}}>Selected Niche</h3>
-          <div style={{fontSize: '32px', fontWeight: 'bold', color: '#2563EB'}}>💉 Diabetes</div>
-          <p style={{fontSize: '14px', color: '#6B7280', marginTop: '8px'}}>Specialized for the US market</p>
-        </div>
+      <div style={{padding: '40px', backgroundColor: 'lightblue'}}>
+        <h1>TESTE - Step {currentStep}</h1>
+        <p>Personas: {personas.length}</p>
+        <p>Avatars: {avatars.length}</p>
+        <p>Tones: {tones.length}</p>
+      </div>
+    );
+  } catch (error) {
+    console.error('❌ Erro no renderStep:', error);
+    return (
+      <div style={{padding: '40px', backgroundColor: 'red', color: 'white'}}>
+        <h1>ERRO: {error.message}</h1>
+        <pre>{error.stack}</pre>
       </div>
     );
   }
+};
   
   // ETAPA 2: Escolher Persona
   if (currentStep === 2) {
