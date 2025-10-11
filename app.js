@@ -102,7 +102,7 @@ const CreativeForgeAI = () => {
     const formato = formats.find(f => f.id === formData.selectedFormat);
     
     try {
-      const response = await fetch(`${BACKEND_URL}/api/generate-script`, {
+      const response = await fetch(`${BACKEND_URL}/api/generate-script-with-flow`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
