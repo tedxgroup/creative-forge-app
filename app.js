@@ -32,6 +32,8 @@ const CreativeForgeAI = () => {
     selectedFramework: '',
     referenceCopy: '',
     maxWords: 350,
+    teasingSolution: '',
+    customInstructions: '',
   });
 
   const updateFormData = (field, value) => {
@@ -113,6 +115,8 @@ const CreativeForgeAI = () => {
           framework_choice: formData.frameworkChoice,
           selected_framework: formData.selectedFramework,
           reference_copy: formData.referenceCopy,
+          teasing_solution: formData.teasingSolution || '',
+          custom_instructions: formData.customInstructions || '',
           produto_info: {
             name: 'GlucoBalance',
             ingredientes: 'Berberine, Chromium, Alpha Lipoic Acid',
@@ -559,31 +563,82 @@ const CreativeForgeAI = () => {
       );
     }
     
-    // ETAPA 8: Configurações Finais (CORRIGIDO)
-    if (currentStep === 8) {
-      return (
-        <div>
-          <label style={{display: 'block', marginBottom: '8px', fontWeight: 'bold'}}>
-            Max Words: {formData.maxWords}
-          </label>
-          <input
-            type="range"
-            min="100"
-            max="500"
-            step="50"
-            value={formData.maxWords}
-            onChange={(e) => updateFormData('maxWords', parseInt(e.target.value))}
-            style={{width: '100%'}}
-          />
-          <div style={{marginTop: '16px', padding: '12px', backgroundColor: '#F3F4F6', borderRadius: '8px'}}>
-            <p style={{fontSize: '14px', color: '#6B7280'}}>
-              Scripts mais curtos (100-200 palavras) funcionam melhor para TikTok/Instagram Reels.
-              Scripts mais longos (300-500 palavras) são ideais para YouTube/Facebook.
-            </p>
-          </div>
+// ETAPA 8: Configurações Finais (CORRIGIDO)
+if (currentStep === 8) {
+  return (
+    <div style={{display: 'grid', gap: '24px'}}>
+      {/* Max Words */}
+      <div>
+        <label style={{display: 'block', marginBottom: '8px', fontWeight: 'bold'}}>
+          Max Words: {formData.maxWords}
+        </label>
+        <input
+          type="range"
+          min="100"
+          max="500"
+          step="50"
+          value={formData.maxWords}
+          onChange={(e) => updateFormData('maxWords', parseInt(e.target.value))}
+          style={{width: '100%'}}
+        />
+        <div style={{marginTop: '8px', padding: '12px', backgroundColor: '#F3F4F6', borderRadius: '8px'}}>
+          <p style={{fontSize: '14px', color: '#6B7280'}}>
+            Scripts mais curtos (100-200 palavras) funcionam melhor para TikTok/Instagram Reels.
+            Scripts mais longos (300-500 palavras) são ideais para YouTube/Facebook.
+          </p>
         </div>
-      );
-    }
+      </div>
+
+      {/* Teasing Solution */}
+      <div>
+        <label style={{display: 'block', marginBottom: '8px', fontWeight: 'bold'}}>
+          🎯 Teasing do Mecanismo (opcional)
+        </label>
+        <input
+          type="text"
+          placeholder='Ex: "molécula ausente no sangue" ou "células zumbis no pâncreas"'
+          value={formData.teasingSolution || ''}
+          onChange={(e) => updateFormData('teasingSolution', e.target.value)}
+          style={{
+            width: '100%',
+            padding: '12px',
+            border: '2px solid #E5E7EB',
+            borderRadius: '8px',
+            fontSize: '14px'
+          }}
+        />
+        <p style={{fontSize: '12px', color: '#6B7280', marginTop: '4px'}}>
+          Como você quer que a solução seja "teaseada" sem revelar tudo
+        </p>
+      </div>
+
+      {/* Custom Instructions */}
+      <div>
+        <label style={{display: 'block', marginBottom: '8px', fontWeight: 'bold'}}>
+          📝 Instruções Adicionais (opcional)
+        </label>
+        <textarea
+          placeholder="Ex: Mencionar estudo de 2023, usar tom mais urgente, focar em medo de amputação, etc."
+          value={formData.customInstructions || ''}
+          onChange={(e) => updateFormData('customInstructions', e.target.value)}
+          rows="4"
+          style={{
+            width: '100%',
+            padding: '12px',
+            border: '2px solid #E5E7EB',
+            borderRadius: '8px',
+            fontSize: '14px',
+            fontFamily: 'inherit',
+            resize: 'vertical'
+          }}
+        />
+        <p style={{fontSize: '12px', color: '#6B7280', marginTop: '4px'}}>
+          Qualquer informação extra ou elemento específico que quer no script
+        </p>
+      </div>
+    </div>
+  );
+}
 
     return <div>Step {currentStep}</div>;
   };
