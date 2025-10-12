@@ -94,55 +94,86 @@ const CreativeForgeAI = () => {
     }
   };
 
-  // Gerar Script Final
-  const generateScript = async () => {
-    setIsLoading(true);
-    setLoadingMessage('📝 Claude está escrevendo seu script...\nIsto pode levar 15-30 segundos...');
+const generateScript = async () => {
+  setIsLoading(true);
+  setLoadingMessage('📝 Claude está escrevendo seu script...\nIsto pode levar 15-30 segundos...');
+  
+  const avatar = avatars.find(a => a.id === formData.selectedAvatar);
+  const angulo = angles.find(a => a.id === formData.selectedAngles[0]);
+  const formato = formats.find(f => f.id === formData.selectedFormat);
+  
+  try {
+    const response = await fetch(`${BACKEND_URL}/api/generate-script-with-flow`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        subfatia_id: selectedSubfatia.id,
+        avatar_escolhido: avatar?.name,
+        angulo_escolhido: angulo?.type,
+        formato_escolhido: formato?.name,
+        framework_choice: formData.frameworkChoice,
+        selected_framework: formData.selectedFramework,
+        reference_copy: formData.referenceCopy,
+        teasing_solution: formData.teasingSolution || '',
+        custom_instructions: formData.customInstructions || '',
+        max_words: formData.maxWords
+      })
+    });
     
-    const avatar = avatars.find(a => a.id === formData.selectedAvatar);
-    const angulo = angles.find(a => a.id === formData.selectedAngles[0]);
-    const formato = formats.find(f => f.id === formData.selectedFormat);
+    const data = await response.json();
     
-    try {
-      const response = await fetch(`${BACKEND_URL}/api/generate-script-with-flow`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          subfatia_id: selectedSubfatia.id,
-          avatar_escolhido: avatar?.name,
-          angulo_escolhido: angulo?.type,
-          formato_escolhido: formato?.name,
-          framework_choice: formData.frameworkChoice,
-          selected_framework: formData.selectedFramework,
-          reference_copy: formData.referenceCopy,
-          teasing_solution: formData.teasingSolution || '',
-          custom_instructions: formData.customInstructions || '',
-          produto_info: {
-            name: 'GlucoBalance',
-            ingredientes: 'Berberine, Chromium, Alpha Lipoic Acid',
-            diferenciais: 'No GI side effects, works like Metformin but natural, $30/month'
-          },
-          max_words: formData.maxWords
-        })
-      });
+    if (data.success) {
+      setGeneratedScript(data.script);
+      console.log('✅ Script gerado!');
       
-      const data = await response.json();
-      
-      if (data.success) {
-        setGeneratedScript(data.script);
-        console.log('✅ Script gerado!');
-        console.log('📊 Metadados:', data.metadata);
-      } else {
-        throw new Error(data.error || 'Erro ao gerar script');
+      // ========== NOVO: AUTO-SALVAR NO HISTÓRICO ==========
+      try {
+        const saveResponse = await fetch(`${BACKEND_URL}/api/scripts/save`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            script_title: `${selectedSubfatia.name} - ${avatar?.name}`,
+            script_content: data.script,
+            subfatia_id: selectedSubfatia.id,
+            subfatia_name: selectedSubfatia.name,
+            avatar_used: avatar?.name,
+            avatar_type: avatar?.type,
+            angles_used: formData.selectedAngles.map(id => 
+              angles.find(a => a.id === id)?.type
+            ).filter(Boolean),
+            format_used: formato?.name,
+            framework_choice: formData.frameworkChoice,
+            framework_used: formData.selectedFramework || null,
+            max_words: formData.maxWords,
+            teasing_solution: formData.teasingSolution,
+            custom_instructions: formData.customInstructions,
+            word_count: data.metadata?.word_count,
+            principles_applied: data.metadata?.principles_applied,
+            estimated_cost: data.metadata?.estimated_cost
+          })
+        });
+        
+        const saveData = await saveResponse.json();
+        if (saveData.success) {
+          console.log('💾 Script salvo no histórico! ID:', saveData.script_id);
+        }
+      } catch (saveError) {
+        console.error('⚠️ Erro ao salvar no histórico:', saveError);
+        // Não bloqueia - script foi gerado com sucesso
       }
+      // ====================================================
       
-    } catch (error) {
-      console.error('❌ Erro:', error);
-      alert('Erro ao gerar script: ' + error.message);
-    } finally {
-      setIsLoading(false);
+    } else {
+      throw new Error(data.error || 'Erro ao gerar script');
     }
-  };
+    
+  } catch (error) {
+    console.error('❌ Erro:', error);
+    alert('Erro ao gerar script: ' + error.message);
+  } finally {
+    setIsLoading(false);
+  }
+};
 
   // Auto-carregar sub-fatias ao entrar no Step 2
   useEffect(() => {
