@@ -4,6 +4,10 @@ const { useState, useEffect } = React;
 const BACKEND_URL = 'https://creative-forge-backend-tedxgroup.replit.app';
 
 const CreativeForgeAI = () => {
+  // ========== NOVO: Sistema de navegação ==========
+  const [currentView, setCurrentView] = useState('wizard'); // 'wizard' ou 'my-scripts'
+  // ================================================
+  
   const [currentStep, setCurrentStep] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [loadingMessage, setLoadingMessage] = useState('');
@@ -775,7 +779,15 @@ if (currentStep === 8) {
       </div>
     );
   }
+// ========== RENDERIZAÇÃO CONDICIONAL ==========
+if (currentView === 'my-scripts') {
+  return <MyScriptsView setCurrentView={setCurrentView} />;
+}
+// =============================================
 
+return (
+  <div style={{minHeight: '100vh', backgroundColor: '#F9FAFB'}}>
+    {isLoading && (
   return (
     <div style={{minHeight: '100vh', backgroundColor: '#F9FAFB'}}>
       {isLoading && (
@@ -805,16 +817,53 @@ if (currentStep === 8) {
         </div>
       )}
       
-      <header style={{
-        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-        color: 'white',
-        padding: '20px'
-      }}>
-        <div style={{maxWidth: '1280px', margin: '0 auto'}}>
-          <h1 style={{fontSize: '28px', fontWeight: 'bold'}}>✨ Creative Forge AI</h1>
-          <p style={{fontSize: '14px', opacity: 0.9}}>Database-Powered Script Generation v6.3</p>
-        </div>
-      </header>
+<header style={{
+  background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+  color: 'white',
+  padding: '20px'
+}}>
+  <div style={{maxWidth: '1280px', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
+    <div>
+      <h1 style={{fontSize: '28px', fontWeight: 'bold'}}>✨ Creative Forge AI</h1>
+      <p style={{fontSize: '14px', opacity: 0.9}}>Database-Powered Script Generation v7.0</p>
+    </div>
+    
+    {/* NOVO: Botões de navegação */}
+    <div style={{display: 'flex', gap: '12px'}}>
+      <button
+        onClick={() => setCurrentView('wizard')}
+        style={{
+          padding: '10px 20px',
+          backgroundColor: currentView === 'wizard' ? 'rgba(255,255,255,0.3)' : 'rgba(255,255,255,0.1)',
+          border: '2px solid rgba(255,255,255,0.3)',
+          borderRadius: '8px',
+          color: 'white',
+          fontWeight: 'bold',
+          cursor: 'pointer',
+          transition: 'all 0.2s'
+        }}
+      >
+        🎬 Create Script
+      </button>
+      
+      <button
+        onClick={() => setCurrentView('my-scripts')}
+        style={{
+          padding: '10px 20px',
+          backgroundColor: currentView === 'my-scripts' ? 'rgba(255,255,255,0.3)' : 'rgba(255,255,255,0.1)',
+          border: '2px solid rgba(255,255,255,0.3)',
+          borderRadius: '8px',
+          color: 'white',
+          fontWeight: 'bold',
+          cursor: 'pointer',
+          transition: 'all 0.2s'
+        }}
+      >
+        📚 My Scripts
+      </button>
+    </div>
+  </div>
+</header>
 
       <div style={{backgroundColor: 'white', boxShadow: '0 2px 4px rgba(0,0,0,0.1)'}}>
         <div style={{maxWidth: '1280px', margin: '0 auto', padding: '16px'}}>
