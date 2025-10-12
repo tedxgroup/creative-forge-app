@@ -3,6 +3,440 @@ const { useState, useEffect } = React;
 // CONFIGURAÇÃO - URL DO BACKEND
 const BACKEND_URL = 'https://creative-forge-backend-tedxgroup.replit.app';
 
+// ============================================================================
+// COMPONENTE: My Scripts View
+// ============================================================================
+const MyScriptsView = ({ setCurrentView }) => {
+  const [scripts, setScripts] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [selectedScript, setSelectedScript] = useState(null);
+  const [filters, setFilters] = useState({
+    subfatia: '',
+    avatar: '',
+    format: '',
+    is_winner: false
+  });
+  
+  // Carregar scripts
+  const loadScripts = async () => {
+    setIsLoading(true);
+    try {
+      let url = `${BACKEND_URL}/api/scripts?limit=100`;
+      
+      if (filters.subfatia) url += `&subfatia_id=${filters.subfatia}`;
+      if (filters.avatar) url += `&avatar=${filters.avatar}`;
+      if (filters.format) url += `&format=${filters.format}`;
+      if (filters.is_winner) url += `&is_winner=true`;
+      
+      const response = await fetch(url);
+      const data = await response.json();
+      
+      if (data.success) {
+        setScripts(data.scripts);
+      }
+    } catch (error) {
+      console.error('❌ Erro ao carregar scripts:', error);
+      alert('Erro ao carregar histórico');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+  
+  // Carregar ao montar
+  useEffect(() => {
+    loadScripts();
+  }, [filters]);
+  
+  // Marcar como winner
+  const toggleWinner = async (scriptId, currentStatus) => {
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/scripts/${scriptId}/performance`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_winner: !currentStatus })
+      });
+      
+      if (response.ok) {
+        loadScripts(); // Recarrega lista
+      }
+    } catch (error) {
+      console.error('❌ Erro ao atualizar:', error);
+    }
+  };
+  
+  // Deletar script
+  const deleteScript = async (scriptId) => {
+    if (!confirm('Tem certeza que quer arquivar este script?')) return;
+    
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/scripts/${scriptId}`, {
+        method: 'DELETE'
+      });
+      
+      if (response.ok) {
+        loadScripts();
+        setSelectedScript(null);
+      }
+    } catch (error) {
+      console.error('❌ Erro ao deletar:', error);
+    }
+  };
+  
+  return (
+    <div style={{minHeight: '100vh', backgroundColor: '#F9FAFB'}}>
+      {/* Header já existe no componente pai */}
+      
+      <div style={{maxWidth: '1400px', margin: '0 auto', padding: '32px 16px'}}>
+        <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px'}}>
+          <h2 style={{fontSize: '28px', fontWeight: 'bold'}}>📚 My Scripts</h2>
+          <div style={{fontSize: '14px', color: '#6B7280'}}>
+            {scripts.length} scripts saved
+          </div>
+        </div>
+        
+        {/* Filtros */}
+        <div style={{
+          backgroundColor: 'white',
+          padding: '16px',
+          borderRadius: '12px',
+          marginBottom: '24px',
+          display: 'flex',
+          gap: '12px',
+          flexWrap: 'wrap'
+        }}>
+          <label style={{display: 'flex', alignItems: 'center', gap: '8px'}}>
+            <input
+              type="checkbox"
+              checked={filters.is_winner}
+              onChange={(e) => setFilters({...filters, is_winner: e.target.checked})}
+            />
+            <span style={{fontSize: '14px'}}>⭐ Winners only</span>
+          </label>
+        </div>
+        
+        {/* Loading */}
+        {isLoading && (
+          <div style={{textAlign: 'center', padding: '48px'}}>
+            <div style={{fontSize: '48px'}}>⏳</div>
+            <div style={{fontSize: '18px', color: '#6B7280'}}>Loading scripts...</div>
+          </div>
+        )}
+        
+        {/* Lista de Scripts */}
+        {!isLoading && scripts.length === 0 && (
+          <div style={{
+            backgroundColor: 'white',
+            padding: '48px',
+            borderRadius: '12px',
+            textAlign: 'center'
+          }}>
+            <div style={{fontSize: '48px', marginBottom: '16px'}}>📝</div>
+            <div style={{fontSize: '18px', fontWeight: 'bold', marginBottom: '8px'}}>
+              No scripts yet
+            </div>
+            <div style={{fontSize: '14px', color: '#6B7280', marginBottom: '24px'}}>
+              Generate your first script to see it here!
+            </div>
+            <button
+              onClick={() => setCurrentView('wizard')}
+              style={{
+                padding: '12px 24px',
+                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                color: 'white',
+                borderRadius: '8px',
+                border: 'none',
+                fontWeight: 'bold',
+                cursor: 'pointer'
+              }}
+            >
+              Create Script
+            </button>
+          </div>
+        )}
+        
+        {/* Grid de Scripts */}
+        {!isLoading && scripts.length > 0 && (
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))',
+            gap: '16px'
+          }}>
+            {scripts.map(script => (
+              <div
+                key={script.id}
+                style={{
+                  backgroundColor: 'white',
+                  padding: '20px',
+                  borderRadius: '12px',
+                  border: script.is_winner ? '2px solid #FCD34D' : '2px solid #E5E7EB',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s',
+                  position: 'relative'
+                }}
+                onClick={() => setSelectedScript(script)}
+              >
+                {/* Winner badge */}
+                {script.is_winner && (
+                  <div style={{
+                    position: 'absolute',
+                    top: '12px',
+                    right: '12px',
+                    backgroundColor: '#FCD34D',
+                    padding: '4px 8px',
+                    borderRadius: '12px',
+                    fontSize: '12px',
+                    fontWeight: 'bold'
+                  }}>
+                    ⭐ WINNER
+                  </div>
+                )}
+                
+                {/* Título */}
+                <h3 style={{
+                  fontSize: '16px',
+                  fontWeight: 'bold',
+                  marginBottom: '12px',
+                  paddingRight: script.is_winner ? '80px' : '0'
+                }}>
+                  {script.script_title || 'Untitled Script'}
+                </h3>
+                
+                {/* Preview */}
+                <div style={{
+                  fontSize: '13px',
+                  color: '#6B7280',
+                  marginBottom: '12px',
+                  height: '60px',
+                  overflow: 'hidden',
+                  lineHeight: '1.5'
+                }}>
+                  {script.preview}...
+                </div>
+                
+                {/* Metadata */}
+                <div style={{display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px'}}>
+                  <span style={{
+                    fontSize: '11px',
+                    backgroundColor: '#EFF6FF',
+                    color: '#2563EB',
+                    padding: '4px 8px',
+                    borderRadius: '12px'
+                  }}>
+                    {script.avatar_used}
+                  </span>
+                  <span style={{
+                    fontSize: '11px',
+                    backgroundColor: '#F3F4F6',
+                    padding: '4px 8px',
+                    borderRadius: '12px'
+                  }}>
+                    {script.format_used}
+                  </span>
+                  <span style={{
+                    fontSize: '11px',
+                    backgroundColor: '#FEF3C7',
+                    padding: '4px 8px',
+                    borderRadius: '12px'
+                  }}>
+                    {script.word_count} words
+                  </span>
+                </div>
+                
+                {/* Data */}
+                <div style={{fontSize: '12px', color: '#9CA3AF', marginBottom: '12px'}}>
+                  {new Date(script.created_at).toLocaleDateString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                  })}
+                </div>
+                
+                {/* Actions */}
+                <div style={{display: 'flex', gap: '8px'}}>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleWinner(script.id, script.is_winner);
+                    }}
+                    style={{
+                      flex: 1,
+                      padding: '8px',
+                      backgroundColor: script.is_winner ? '#FCD34D' : '#F3F4F6',
+                      border: 'none',
+                      borderRadius: '6px',
+                      fontSize: '12px',
+                      fontWeight: 'bold',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {script.is_winner ? '⭐ Winner' : '☆ Mark Winner'}
+                  </button>
+                  
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteScript(script.id);
+                    }}
+                    style={{
+                      padding: '8px 12px',
+                      backgroundColor: '#FEE2E2',
+                      border: 'none',
+                      borderRadius: '6px',
+                      fontSize: '12px',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    🗑️
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      
+      {/* Modal de Script Completo */}
+      {selectedScript && (
+        <ScriptDetailModal
+          script={selectedScript}
+          onClose={() => setSelectedScript(null)}
+        />
+      )}
+    </div>
+  );
+};
+
+// ============================================================================
+// COMPONENTE: Modal de Detalhes do Script
+// ============================================================================
+const ScriptDetailModal = ({ script, onClose }) => {
+  const [fullScript, setFullScript] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  
+  useEffect(() => {
+    const loadFullScript = async () => {
+      try {
+        const response = await fetch(`${BACKEND_URL}/api/scripts/${script.id}`);
+        const data = await response.json();
+        if (data.success) {
+          setFullScript(data.script);
+        }
+      } catch (error) {
+        console.error('❌ Erro:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    loadFullScript();
+  }, [script.id]);
+  
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        backgroundColor: 'rgba(0,0,0,0.8)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        zIndex: 9999,
+        padding: '20px'
+      }}
+      onClick={onClose}
+    >
+      <div
+        style={{
+          backgroundColor: 'white',
+          borderRadius: '16px',
+          maxWidth: '800px',
+          width: '100%',
+          maxHeight: '90vh',
+          overflow: 'auto',
+          padding: '32px'
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {isLoading ? (
+          <div style={{textAlign: 'center', padding: '48px'}}>
+            <div style={{fontSize: '48px'}}>⏳</div>
+            <div>Loading...</div>
+          </div>
+        ) : (
+          <>
+            <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'start', marginBottom: '24px'}}>
+              <h2 style={{fontSize: '24px', fontWeight: 'bold'}}>
+                {fullScript.script_title}
+              </h2>
+              <button
+                onClick={onClose}
+                style={{
+                  padding: '8px 16px',
+                  backgroundColor: '#F3F4F6',
+                  border: 'none',
+                  borderRadius: '8px',
+                  cursor: 'pointer',
+                  fontWeight: 'bold'
+                }}
+              >
+                ✕ Close
+              </button>
+            </div>
+            
+            {/* Metadata */}
+            <div style={{backgroundColor: '#F9FAFB', padding: '16px', borderRadius: '8px', marginBottom: '24px'}}>
+              <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', fontSize: '14px'}}>
+                <div><strong>Audience:</strong> {fullScript.subfatia_name}</div>
+                <div><strong>Avatar:</strong> {fullScript.avatar_used}</div>
+                <div><strong>Format:</strong> {fullScript.format_used}</div>
+                <div><strong>Words:</strong> {fullScript.word_count}</div>
+              </div>
+            </div>
+            
+            {/* Script Content */}
+            <div style={{
+              backgroundColor: '#FAFAFA',
+              padding: '20px',
+              borderRadius: '8px',
+              fontSize: '14px',
+              lineHeight: '1.8',
+              fontFamily: 'Georgia, serif',
+              whiteSpace: 'pre-wrap',
+              marginBottom: '24px'
+            }}>
+              {fullScript.script_content}
+            </div>
+            
+            {/* Copy Button */}
+            <button
+              onClick={() => {
+                navigator.clipboard.writeText(fullScript.script_content);
+                alert('Copied to clipboard!');
+              }}
+              style={{
+                width: '100%',
+                padding: '16px',
+                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                color: 'white',
+                border: 'none',
+                borderRadius: '8px',
+                fontWeight: 'bold',
+                fontSize: '16px',
+                cursor: 'pointer'
+              }}
+            >
+              📋 Copy to Clipboard
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+};
 const CreativeForgeAI = () => {
   // ========== NOVO: Sistema de navegação ==========
   const [currentView, setCurrentView] = useState('wizard'); // 'wizard' ou 'my-scripts'
