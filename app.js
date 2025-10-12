@@ -1218,10 +1218,6 @@ if (currentView === 'my-scripts') {
   return <MyScriptsView setCurrentView={setCurrentView} />;
 }
 // =============================================
-
-return (
-  <div style={{minHeight: '100vh', backgroundColor: '#F9FAFB'}}>
-    {isLoading && (
   return (
     <div style={{minHeight: '100vh', backgroundColor: '#F9FAFB'}}>
       {isLoading && (
