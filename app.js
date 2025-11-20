@@ -1,1375 +1,946 @@
-const { useState, useEffect } = React;
+const { useState, useRef, useEffect, useCallback } = React;
 
-// CONFIGURAÇÃO - URL DO BACKEND
-const BACKEND_URL = 'https://creative-forge-backend-tedxgroup.replit.app';
+// --- Utilities ---
 
-// ============================================================================
-// COMPONENTE: My Scripts View
-// ============================================================================
-const MyScriptsView = ({ setCurrentView }) => {
-  const [scripts, setScripts] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [selectedScript, setSelectedScript] = useState(null);
-  const [filters, setFilters] = useState({
-    subfatia: '',
-    avatar: '',
-    format: '',
-    is_winner: false
-  });
-  
-  // Carregar scripts
-  const loadScripts = async () => {
-    setIsLoading(true);
-    try {
-      let url = `${BACKEND_URL}/api/scripts?limit=100`;
-      
-      if (filters.subfatia) url += `&subfatia_id=${filters.subfatia}`;
-      if (filters.avatar) url += `&avatar=${filters.avatar}`;
-      if (filters.format) url += `&format=${filters.format}`;
-      if (filters.is_winner) url += `&is_winner=true`;
-      
-      const response = await fetch(url);
-      const data = await response.json();
-      
-      if (data.success) {
-        setScripts(data.scripts);
-      }
-    } catch (error) {
-      console.error('❌ Erro ao carregar scripts:', error);
-      alert('Erro ao carregar histórico');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-  
-  // Carregar ao montar
-  useEffect(() => {
-    loadScripts();
-  }, [filters]);
-  
-  // Marcar como winner
-  const toggleWinner = async (scriptId, currentStatus) => {
-    try {
-      const response = await fetch(`${BACKEND_URL}/api/scripts/${scriptId}/performance`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ is_winner: !currentStatus })
+const renderMarkdown = (text) => {
+  if (!text) return null;
+  const lines = text.split('\n');
+  const renderedLines = lines.map((line, idx) => {
+    if (line.trim().startsWith('- ') || line.trim().startsWith('* ')) {
+      const content = line.trim().substring(2);
+      return React.createElement('li', {
+        key: idx,
+        className: "ml-4 list-disc pl-1 marker:text-gray-400",
+        dangerouslySetInnerHTML: {__html: parseInline(content)}
       });
-      
-      if (response.ok) {
-        loadScripts(); // Recarrega lista
-      }
-    } catch (error) {
-      console.error('❌ Erro ao atualizar:', error);
     }
-  };
-  
-  // Deletar script
-  const deleteScript = async (scriptId) => {
-    if (!confirm('Tem certeza que quer arquivar este script?')) return;
-    
-    try {
-      const response = await fetch(`${BACKEND_URL}/api/scripts/${scriptId}`, {
-        method: 'DELETE'
+    if (line.trim().startsWith('### ')) {
+      return React.createElement('h3', {
+        key: idx,
+        className: "text-sm font-bold text-gray-800 mt-3 mb-1",
+        dangerouslySetInnerHTML: {__html: parseInline(line.trim().substring(4))}
       });
-      
-      if (response.ok) {
-        loadScripts();
-        setSelectedScript(null);
-      }
-    } catch (error) {
-      console.error('❌ Erro ao deletar:', error);
     }
-  };
-  
-  return (
-    <div style={{minHeight: '100vh', backgroundColor: '#F9FAFB'}}>
-      {/* Header já existe no componente pai */}
-      
-      <div style={{maxWidth: '1400px', margin: '0 auto', padding: '32px 16px'}}>
-        <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px'}}>
-          <h2 style={{fontSize: '28px', fontWeight: 'bold'}}>📚 My Scripts</h2>
-          <div style={{fontSize: '14px', color: '#6B7280'}}>
-            {scripts.length} scripts saved
-          </div>
-        </div>
-        
-        {/* Filtros */}
-        <div style={{
-          backgroundColor: 'white',
-          padding: '16px',
-          borderRadius: '12px',
-          marginBottom: '24px',
-          display: 'flex',
-          gap: '12px',
-          flexWrap: 'wrap'
-        }}>
-          <label style={{display: 'flex', alignItems: 'center', gap: '8px'}}>
-            <input
-              type="checkbox"
-              checked={filters.is_winner}
-              onChange={(e) => setFilters({...filters, is_winner: e.target.checked})}
-            />
-            <span style={{fontSize: '14px'}}>⭐ Winners only</span>
-          </label>
-        </div>
-        
-        {/* Loading */}
-        {isLoading && (
-          <div style={{textAlign: 'center', padding: '48px'}}>
-            <div style={{fontSize: '48px'}}>⏳</div>
-            <div style={{fontSize: '18px', color: '#6B7280'}}>Loading scripts...</div>
-          </div>
-        )}
-        
-        {/* Lista de Scripts */}
-        {!isLoading && scripts.length === 0 && (
-          <div style={{
-            backgroundColor: 'white',
-            padding: '48px',
-            borderRadius: '12px',
-            textAlign: 'center'
-          }}>
-            <div style={{fontSize: '48px', marginBottom: '16px'}}>📝</div>
-            <div style={{fontSize: '18px', fontWeight: 'bold', marginBottom: '8px'}}>
-              No scripts yet
-            </div>
-            <div style={{fontSize: '14px', color: '#6B7280', marginBottom: '24px'}}>
-              Generate your first script to see it here!
-            </div>
-            <button
-              onClick={() => setCurrentView('wizard')}
-              style={{
-                padding: '12px 24px',
-                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                color: 'white',
-                borderRadius: '8px',
-                border: 'none',
-                fontWeight: 'bold',
-                cursor: 'pointer'
-              }}
-            >
-              Create Script
-            </button>
-          </div>
-        )}
-        
-        {/* Grid de Scripts */}
-        {!isLoading && scripts.length > 0 && (
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))',
-            gap: '16px'
-          }}>
-            {scripts.map(script => (
-              <div
-                key={script.id}
-                style={{
-                  backgroundColor: 'white',
-                  padding: '20px',
-                  borderRadius: '12px',
-                  border: script.is_winner ? '2px solid #FCD34D' : '2px solid #E5E7EB',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s',
-                  position: 'relative'
-                }}
-                onClick={() => setSelectedScript(script)}
-              >
-                {/* Winner badge */}
-                {script.is_winner && (
-                  <div style={{
-                    position: 'absolute',
-                    top: '12px',
-                    right: '12px',
-                    backgroundColor: '#FCD34D',
-                    padding: '4px 8px',
-                    borderRadius: '12px',
-                    fontSize: '12px',
-                    fontWeight: 'bold'
-                  }}>
-                    ⭐ WINNER
-                  </div>
-                )}
-                
-                {/* Título */}
-                <h3 style={{
-                  fontSize: '16px',
-                  fontWeight: 'bold',
-                  marginBottom: '12px',
-                  paddingRight: script.is_winner ? '80px' : '0'
-                }}>
-                  {script.script_title || 'Untitled Script'}
-                </h3>
-                
-                {/* Preview */}
-                <div style={{
-                  fontSize: '13px',
-                  color: '#6B7280',
-                  marginBottom: '12px',
-                  height: '60px',
-                  overflow: 'hidden',
-                  lineHeight: '1.5'
-                }}>
-                  {script.preview}...
-                </div>
-                
-                {/* Metadata */}
-                <div style={{display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px'}}>
-                  <span style={{
-                    fontSize: '11px',
-                    backgroundColor: '#EFF6FF',
-                    color: '#2563EB',
-                    padding: '4px 8px',
-                    borderRadius: '12px'
-                  }}>
-                    {script.avatar_used}
-                  </span>
-                  <span style={{
-                    fontSize: '11px',
-                    backgroundColor: '#F3F4F6',
-                    padding: '4px 8px',
-                    borderRadius: '12px'
-                  }}>
-                    {script.format_used}
-                  </span>
-                  <span style={{
-                    fontSize: '11px',
-                    backgroundColor: '#FEF3C7',
-                    padding: '4px 8px',
-                    borderRadius: '12px'
-                  }}>
-                    {script.word_count} words
-                  </span>
-                </div>
-                
-                {/* Data */}
-                <div style={{fontSize: '12px', color: '#9CA3AF', marginBottom: '12px'}}>
-                  {new Date(script.created_at).toLocaleDateString('en-US', {
-                    month: 'short',
-                    day: 'numeric',
-                    year: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit'
-                  })}
-                </div>
-                
-                {/* Actions */}
-                <div style={{display: 'flex', gap: '8px'}}>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleWinner(script.id, script.is_winner);
-                    }}
-                    style={{
-                      flex: 1,
-                      padding: '8px',
-                      backgroundColor: script.is_winner ? '#FCD34D' : '#F3F4F6',
-                      border: 'none',
-                      borderRadius: '6px',
-                      fontSize: '12px',
-                      fontWeight: 'bold',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    {script.is_winner ? '⭐ Winner' : '☆ Mark Winner'}
-                  </button>
-                  
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      deleteScript(script.id);
-                    }}
-                    style={{
-                      padding: '8px 12px',
-                      backgroundColor: '#FEE2E2',
-                      border: 'none',
-                      borderRadius: '6px',
-                      fontSize: '12px',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    🗑️
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-      
-      {/* Modal de Script Completo */}
-      {selectedScript && (
-        <ScriptDetailModal
-          script={selectedScript}
-          onClose={() => setSelectedScript(null)}
-        />
-      )}
-    </div>
-  );
-};
-
-// ============================================================================
-// COMPONENTE: Modal de Detalhes do Script
-// ============================================================================
-const ScriptDetailModal = ({ script, onClose }) => {
-  const [fullScript, setFullScript] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-  
-  useEffect(() => {
-    const loadFullScript = async () => {
-      try {
-        const response = await fetch(`${BACKEND_URL}/api/scripts/${script.id}`);
-        const data = await response.json();
-        if (data.success) {
-          setFullScript(data.script);
-        }
-      } catch (error) {
-        console.error('❌ Erro:', error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    loadFullScript();
-  }, [script.id]);
-  
-  return (
-    <div
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: 'rgba(0,0,0,0.8)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 9999,
-        padding: '20px'
-      }}
-      onClick={onClose}
-    >
-      <div
-        style={{
-          backgroundColor: 'white',
-          borderRadius: '16px',
-          maxWidth: '800px',
-          width: '100%',
-          maxHeight: '90vh',
-          overflow: 'auto',
-          padding: '32px'
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {isLoading ? (
-          <div style={{textAlign: 'center', padding: '48px'}}>
-            <div style={{fontSize: '48px'}}>⏳</div>
-            <div>Loading...</div>
-          </div>
-        ) : (
-          <>
-            <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'start', marginBottom: '24px'}}>
-              <h2 style={{fontSize: '24px', fontWeight: 'bold'}}>
-                {fullScript.script_title}
-              </h2>
-              <button
-                onClick={onClose}
-                style={{
-                  padding: '8px 16px',
-                  backgroundColor: '#F3F4F6',
-                  border: 'none',
-                  borderRadius: '8px',
-                  cursor: 'pointer',
-                  fontWeight: 'bold'
-                }}
-              >
-                ✕ Close
-              </button>
-            </div>
-            
-            {/* Metadata */}
-            <div style={{backgroundColor: '#F9FAFB', padding: '16px', borderRadius: '8px', marginBottom: '24px'}}>
-              <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', fontSize: '14px'}}>
-                <div><strong>Audience:</strong> {fullScript.subfatia_name}</div>
-                <div><strong>Avatar:</strong> {fullScript.avatar_used}</div>
-                <div><strong>Format:</strong> {fullScript.format_used}</div>
-                <div><strong>Words:</strong> {fullScript.word_count}</div>
-              </div>
-            </div>
-            
-            {/* Script Content */}
-            <div style={{
-              backgroundColor: '#FAFAFA',
-              padding: '20px',
-              borderRadius: '8px',
-              fontSize: '14px',
-              lineHeight: '1.8',
-              fontFamily: 'Georgia, serif',
-              whiteSpace: 'pre-wrap',
-              marginBottom: '24px'
-            }}>
-              {fullScript.script_content}
-            </div>
-            
-            {/* Copy Button */}
-            <button
-              onClick={() => {
-                navigator.clipboard.writeText(fullScript.script_content);
-                alert('Copied to clipboard!');
-              }}
-              style={{
-                width: '100%',
-                padding: '16px',
-                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                color: 'white',
-                border: 'none',
-                borderRadius: '8px',
-                fontWeight: 'bold',
-                fontSize: '16px',
-                cursor: 'pointer'
-              }}
-            >
-              📋 Copy to Clipboard
-            </button>
-          </>
-        )}
-      </div>
-    </div>
-  );
-};
-const CreativeForgeAI = () => {
-  // ========== NOVO: Sistema de navegação ==========
-  const [currentView, setCurrentView] = useState('wizard'); // 'wizard' ou 'my-scripts'
-  // ================================================
-  
-  const [currentStep, setCurrentStep] = useState(1);
-  const [isLoading, setIsLoading] = useState(false);
-  const [loadingMessage, setLoadingMessage] = useState('');
-  const [generatedScript, setGeneratedScript] = useState(null);
-  
-  const totalSteps = 9; // 9 steps totais
-  
-  // Estados principais
-  const [subfatias, setSubfatias] = useState([]);
-  const [selectedSubfatia, setSelectedSubfatia] = useState(null);
-  
-  // Estados de elementos criativos (vêm do banco)
-  const [avatars, setAvatars] = useState([]);
-  const [angles, setAngles] = useState([]);
-  const [formats, setFormats] = useState([]);
-  const [pains, setPains] = useState([]);
-  const [benefits, setBenefits] = useState([]);
-  
-  const [formData, setFormData] = useState({
-    selectedAvatar: null,
-    selectedAngles: [],
-    selectedFormat: null,
-    selectedPains: [],
-    selectedBenefits: [],
-    frameworkChoice: '',
-    selectedFramework: '',
-    referenceCopy: '',
-    maxWords: 350,
-    teasingSolution: '',
-    customInstructions: '',
-  });
-
-  const updateFormData = (field, value) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
-  };
-
-  // ====================================================================
-  // Buscar sub-fatias do banco
-  // ====================================================================
-  const loadSubfatias = async () => {
-    setIsLoading(true);
-    setLoadingMessage('📊 Carregando públicos do banco de dados...');
-    
-    try {
-      const response = await fetch(`${BACKEND_URL}/api/subfatias`);
-      const data = await response.json();
-      
-      if (data.success) {
-        setSubfatias(data.subfatias);
-        console.log('✅ Sub-fatias carregadas:', data.count);
-      }
-    } catch (error) {
-      console.error('❌ Erro ao carregar sub-fatias:', error);
-      alert('Erro ao carregar públicos');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  // Carregar detalhes completos de uma sub-fatia
-  const loadSubfatiaDetails = async (subfatiaId) => {
-    setIsLoading(true);
-    setLoadingMessage('🎯 Carregando avatares, ângulos e formatos...');
-    
-    try {
-      const response = await fetch(`${BACKEND_URL}/api/subfatia/${subfatiaId}`);
-      const data = await response.json();
-      
-      if (data.success) {
-        const subfatia = data.subfatia;
-        
-        setAvatars(subfatia.avatares || []);
-        setAngles(subfatia.angulos || []);
-        setFormats(subfatia.formatos || []);
-        setPains(subfatia.main_frustrations || []);
-        setBenefits(subfatia.main_desires || []);
-        
-        console.log('✅ Detalhes carregados:');
-        console.log('   - Avatares:', subfatia.avatares?.length);
-        console.log('   - Ângulos:', subfatia.angulos?.length);
-        console.log('   - Formatos:', subfatia.formatos?.length);
-      }
-    } catch (error) {
-      console.error('❌ Erro ao carregar detalhes:', error);
-      alert('Erro ao carregar detalhes da sub-fatia');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-const generateScript = async () => {
-  setIsLoading(true);
-  setLoadingMessage('📝 Claude está escrevendo seu script...\nIsto pode levar 15-30 segundos...');
-  
-  const avatar = avatars.find(a => a.id === formData.selectedAvatar);
-  const angulo = angles.find(a => a.id === formData.selectedAngles[0]);
-  const formato = formats.find(f => f.id === formData.selectedFormat);
-  
-  try {
-    const response = await fetch(`${BACKEND_URL}/api/generate-script-with-flow`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        subfatia_id: selectedSubfatia.id,
-        avatar_escolhido: avatar?.name,
-        angulo_escolhido: angulo?.type,
-        formato_escolhido: formato?.name,
-        framework_choice: formData.frameworkChoice,
-        selected_framework: formData.selectedFramework,
-        reference_copy: formData.referenceCopy,
-        teasing_solution: formData.teasingSolution || '',
-        custom_instructions: formData.customInstructions || '',
-        max_words: formData.maxWords
-      })
+    if (line.trim() === '') return React.createElement('div', { key: idx, className: "h-2" });
+    return React.createElement('p', {
+      key: idx,
+      className: "mb-1 leading-relaxed",
+      dangerouslySetInnerHTML: {__html: parseInline(line)}
     });
-    
-    const data = await response.json();
-    
-    if (data.success) {
-      setGeneratedScript(data.script);
-      console.log('✅ Script gerado!');
-      
-      // ========== NOVO: AUTO-SALVAR NO HISTÓRICO ==========
-      try {
-        const saveResponse = await fetch(`${BACKEND_URL}/api/scripts/save`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            script_title: `${selectedSubfatia.name} - ${avatar?.name}`,
-            script_content: data.script,
-            subfatia_id: selectedSubfatia.id,
-            subfatia_name: selectedSubfatia.name,
-            avatar_used: avatar?.name,
-            avatar_type: avatar?.type,
-            angles_used: formData.selectedAngles.map(id => 
-              angles.find(a => a.id === id)?.type
-            ).filter(Boolean),
-            format_used: formato?.name,
-            framework_choice: formData.frameworkChoice,
-            framework_used: formData.selectedFramework || null,
-            max_words: formData.maxWords,
-            teasing_solution: formData.teasingSolution,
-            custom_instructions: formData.customInstructions,
-            word_count: data.metadata?.word_count,
-            principles_applied: data.metadata?.principles_applied,
-            estimated_cost: data.metadata?.estimated_cost
-          })
-        });
-        
-        const saveData = await saveResponse.json();
-        if (saveData.success) {
-          console.log('💾 Script salvo no histórico! ID:', saveData.script_id);
-        }
-      } catch (saveError) {
-        console.error('⚠️ Erro ao salvar no histórico:', saveError);
-        // Não bloqueia - script foi gerado com sucesso
-      }
-      // ====================================================
-      
-    } else {
-      throw new Error(data.error || 'Erro ao gerar script');
-    }
-    
-  } catch (error) {
-    console.error('❌ Erro:', error);
-    alert('Erro ao gerar script: ' + error.message);
-  } finally {
-    setIsLoading(false);
-  }
+  });
+  return React.createElement('div', { className: "text-sm text-gray-700" }, renderedLines);
 };
 
-  // Auto-carregar sub-fatias ao entrar no Step 2
-  useEffect(() => {
-    if (currentStep === 2 && subfatias.length === 0) {
-      loadSubfatias();
-    }
-  }, [currentStep]);
+const parseInline = (text) => {
+  let parsed = text
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.*?)\*/g, '<em>$1</em>')
+    .replace(/`(.*?)`/g, '<code class="bg-gray-100 px-1 rounded font-mono text-xs text-pink-500">$1</code>');
+  return parsed;
+};
 
-  // Carregar detalhes quando seleciona sub-fatia
-  useEffect(() => {
-    if (selectedSubfatia) {
-      loadSubfatiaDetails(selectedSubfatia.id);
-    }
-  }, [selectedSubfatia]);
+// Simple Token estimator (rough approximation: 1 token ~= 4 chars)
+const estimateTokens = (text) => Math.ceil(text.length / 4);
 
-  const renderStep = () => {
-    // ETAPA 1: Nicho (hardcoded - Diabetes)
-    if (currentStep === 1) {
-      return (
-        <div className="space-y-6">
-          <div style={{backgroundColor: '#EFF6FF', padding: '24px', borderRadius: '12px', border: '2px solid #BFDBFE'}}>
-            <h3 style={{fontWeight: 'bold', fontSize: '18px', marginBottom: '8px'}}>Selected Niche</h3>
-            <div style={{fontSize: '32px', fontWeight: 'bold', color: '#2563EB'}}>💉 Diabetes</div>
-            <p style={{fontSize: '14px', color: '#6B7280', marginTop: '8px'}}>Specialized for the US market</p>
-          </div>
-        </div>
-      );
-    }
-    
-    // ETAPA 2: Escolher Sub-fatia
-    if (currentStep === 2) {
-      if (!Array.isArray(subfatias) || subfatias.length === 0) {
-        return (
-          <div style={{textAlign: 'center', padding: '48px'}}>
-            <div style={{fontSize: '48px', marginBottom: '16px'}}>📊</div>
-            <div style={{fontSize: '18px', fontWeight: 'bold', color: '#6B7280'}}>Loading audiences...</div>
-          </div>
-        );
-      }
-      
-      return (
-        <div style={{display: 'grid', gap: '12px', maxHeight: '500px', overflowY: 'auto', paddingRight: '8px'}}>
-          <div style={{backgroundColor: '#DBEAFE', padding: '12px', borderRadius: '8px', marginBottom: '8px'}}>
-            <p style={{fontSize: '14px', color: '#1E40AF'}}>
-              🎯 Selecione o público-alvo mais específico para seu produto
-            </p>
-          </div>
-          
-          {subfatias.map(subfatia => (
-            <div
-              key={subfatia.id}
-              onClick={() => {
-                setSelectedSubfatia(subfatia);
-                updateFormData('selectedSubfatia', subfatia.id);
-              }}
-              style={{
-                padding: '16px',
-                border: selectedSubfatia?.id === subfatia.id ? '2px solid #3B82F6' : '2px solid #E5E7EB',
-                borderRadius: '8px',
-                cursor: 'pointer',
-                backgroundColor: selectedSubfatia?.id === subfatia.id ? '#EFF6FF' : 'white',
-                transition: 'all 0.2s'
-              }}
-            >
-              <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'start', marginBottom: '8px'}}>
-                <div style={{fontWeight: 'bold', fontSize: '16px'}}>{subfatia.name}</div>
-                <div style={{fontSize: '12px', backgroundColor: '#F3F4F6', padding: '4px 8px', borderRadius: '4px'}}>
-                  Size: {subfatia.audience_size}/10
-                </div>
-              </div>
-              
-              <div style={{fontSize: '14px', color: '#DC2626', marginBottom: '4px'}}>
-                <strong>Pain:</strong> {subfatia.core_pain}
-              </div>
-              
-              <div style={{fontSize: '13px', color: '#059669', marginBottom: '8px'}}>
-                <strong>Seeking:</strong> {subfatia.core_benefit_sought}
-              </div>
-              
-              <div style={{display: 'flex', gap: '8px', marginTop: '8px', flexWrap: 'wrap'}}>
-                <span style={{fontSize: '11px', backgroundColor: '#DDD6FE', color: '#5B21B6', padding: '2px 8px', borderRadius: '12px'}}>
-                  Awareness {subfatia.awareness_level}/5
-                </span>
-                <span style={{fontSize: '11px', backgroundColor: '#FEE2E2', color: '#991B1B', padding: '2px 8px', borderRadius: '12px'}}>
-                  {subfatia.dominant_emotion}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      );
-    }
+const callGeminiAPI = async (prompt, history = [], systemContext = "") => {
+  const apiKey = "AIzaSyDqVpao9XYqZo0kQ7FXAqL2tVJCCZqxMg8"; // Adicione sua API key aqui
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent?key=${apiKey}`;
 
-    // ETAPA 3: Escolher Avatar
-    if (currentStep === 3) {
-      if (!Array.isArray(avatars) || avatars.length === 0) {
-        return (
-          <div style={{textAlign: 'center', padding: '48px'}}>
-            <div style={{fontSize: '48px', marginBottom: '16px'}}>🎭</div>
-            <div style={{fontSize: '18px', fontWeight: 'bold', color: '#6B7280'}}>Loading avatars...</div>
-          </div>
-        );
-      }
-      
-      return (
-        <div style={{display: 'grid', gap: '16px', maxHeight: '500px', overflowY: 'auto'}}>
-          <div style={{backgroundColor: '#FEF3C7', padding: '12px', borderRadius: '8px', border: '2px solid #FCD34D'}}>
-            <p style={{fontSize: '14px', color: '#92400E'}}>
-              🎭 Escolha o avatar/narrador que melhor comunica com este público
-            </p>
-          </div>
-          
-          {avatars.map((avatar) => (
-            <div
-              key={avatar.id}
-              onClick={() => updateFormData('selectedAvatar', avatar.id)}
-              style={{
-                padding: '16px',
-                border: formData.selectedAvatar === avatar.id ? '2px solid #10B981' : '2px solid #E5E7EB',
-                borderRadius: '8px',
-                cursor: 'pointer',
-                backgroundColor: formData.selectedAvatar === avatar.id ? '#ECFDF5' : 'white'
-              }}
-            >
-              <div style={{fontWeight: 'bold', fontSize: '16px', marginBottom: '4px'}}>
-                {avatar.name} ({avatar.type})
-              </div>
-              <div style={{fontSize: '13px', color: '#6B7280', marginBottom: '8px'}}>
-                {avatar.specific_example || avatar.why_works}
-              </div>
-              <div style={{fontSize: '12px', color: '#10B981', fontStyle: 'italic'}}>
-                💡 {avatar.why_works}
-              </div>
-              <div style={{marginTop: '8px', fontSize: '12px', fontWeight: 'bold', color: '#059669'}}>
-                Match Score: {avatar.match_score}/10
-              </div>
-            </div>
-          ))}
-        </div>
-      );
-    }
+  let finalHistory = [...history];
+  if (systemContext) {
+    finalHistory = [
+      { role: 'user', content: `--- SYSTEM / CONTEXTO (BRAIN) ---\n${systemContext}\n--- FIM DO CONTEXTO ---\n` },
+      ...history.map(m => m.role === 'model' ? { ...m, role: 'model' } : { ...m, role: 'user' })
+    ];
+  }
 
-    // ETAPA 4: Escolher Ângulos
-    if (currentStep === 4) {
-      if (!Array.isArray(angles) || angles.length === 0) {
-        return (
-          <div style={{textAlign: 'center', padding: '48px'}}>
-            <div style={{fontSize: '48px', marginBottom: '16px'}}>🎯</div>
-            <div style={{fontSize: '18px', fontWeight: 'bold', color: '#6B7280'}}>Loading angles...</div>
-          </div>
-        );
-      }
-      
-      return (
-        <div style={{display: 'grid', gap: '12px', maxHeight: '500px', overflowY: 'auto'}}>
-          <div style={{backgroundColor: '#FEF2F2', padding: '12px', borderRadius: '8px', border: '1px solid #FECACA'}}>
-            <p style={{fontSize: '14px', color: '#991B1B'}}>
-              🎯 Selecione 1-2 ângulos mais efetivos para este público
-            </p>
-          </div>
-          
-          {angles.map(angle => (
-            <label
-              key={angle.id}
-              style={{
-                display: 'flex',
-                gap: '12px',
-                padding: '16px',
-                border: (formData.selectedAngles || []).includes(angle.id) ? '2px solid #F59E0B' : '2px solid #E5E7EB',
-                borderRadius: '8px',
-                cursor: 'pointer',
-                backgroundColor: (formData.selectedAngles || []).includes(angle.id) ? '#FEF3C7' : 'white'
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={(formData.selectedAngles || []).includes(angle.id)}
-                onChange={(e) => {
-                  const current = formData.selectedAngles || [];
-                  const updated = e.target.checked
-                    ? [...current, angle.id]
-                    : current.filter(a => a !== angle.id);
-                  updateFormData('selectedAngles', updated);
-                }}
-                style={{marginTop: '4px'}}
-              />
-              <div style={{flex: 1}}>
-                <div style={{fontWeight: 'bold', fontSize: '14px', marginBottom: '4px'}}>
-                  {angle.type} - Score: {angle.effectiveness_score}/10
-                </div>
-                <div style={{fontSize: '13px', color: '#4B5563', fontStyle: 'italic', marginBottom: '8px'}}>
-                  "{angle.hook_example}"
-                </div>
-              </div>
-            </label>
-          ))}
-        </div>
-      );
-    }
-
-    // ETAPA 5: Selecionar Dores e Benefícios
-    if (currentStep === 5) {
-      return (
-        <div style={{display: 'grid', gap: '24px'}}>
-          <div style={{backgroundColor: '#FEF2F2', padding: '16px', borderRadius: '8px'}}>
-            <h3 style={{fontWeight: 'bold', fontSize: '16px', marginBottom: '12px', color: '#DC2626'}}>
-              💔 Principais Frustrações
-            </h3>
-            <div style={{display: 'grid', gap: '8px'}}>
-              {pains.map((pain, idx) => (
-                <label key={idx} style={{display: 'flex', alignItems: 'center', gap: '8px', padding: '8px', cursor: 'pointer'}}>
-                  <input
-                    type="checkbox"
-                    checked={(formData.selectedPains || []).includes(pain)}
-                    onChange={(e) => {
-                      const current = formData.selectedPains || [];
-                      const updated = e.target.checked ? [...current, pain] : current.filter(p => p !== pain);
-                      updateFormData('selectedPains', updated);
-                    }}
-                  />
-                  <span style={{fontSize: '14px'}}>{pain}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-          
-          <div style={{backgroundColor: '#F0FDF4', padding: '16px', borderRadius: '8px'}}>
-            <h3 style={{fontWeight: 'bold', fontSize: '16px', marginBottom: '12px', color: '#16A34A'}}>
-              ✨ Principais Desejos
-            </h3>
-            <div style={{display: 'grid', gap: '8px'}}>
-              {benefits.map((benefit, idx) => (
-                <label key={idx} style={{display: 'flex', alignItems: 'center', gap: '8px', padding: '8px', cursor: 'pointer'}}>
-                  <input
-                    type="checkbox"
-                    checked={(formData.selectedBenefits || []).includes(benefit)}
-                    onChange={(e) => {
-                      const current = formData.selectedBenefits || [];
-                      const updated = e.target.checked ? [...current, benefit] : current.filter(b => b !== benefit);
-                      updateFormData('selectedBenefits', updated);
-                    }}
-                  />
-                  <span style={{fontSize: '14px'}}>{benefit}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-        </div>
-      );
-    }
-
-    // ETAPA 6: Escolher Formato Visual
-    if (currentStep === 6) {
-      if (!Array.isArray(formats) || formats.length === 0) {
-        return (
-          <div style={{textAlign: 'center', padding: '48px'}}>
-            <div style={{fontSize: '48px', marginBottom: '16px'}}>🎬</div>
-            <div style={{fontSize: '18px', fontWeight: 'bold', color: '#6B7280'}}>Loading formats...</div>
-          </div>
-        );
-      }
-      
-      return (
-        <div style={{display: 'grid', gap: '12px', maxHeight: '500px', overflowY: 'auto'}}>
-          <div style={{backgroundColor: '#DBEAFE', padding: '12px', borderRadius: '8px'}}>
-            <p style={{fontSize: '14px', color: '#1E40AF'}}>
-              🎬 Formatos específicos recomendados para este público
-            </p>
-          </div>
-          
-          {formats.map(format => (
-            <div
-              key={format.id}
-              onClick={() => updateFormData('selectedFormat', format.id)}
-              style={{
-                padding: '16px',
-                border: formData.selectedFormat === format.id ? '2px solid #3B82F6' : '2px solid #E5E7EB',
-                borderRadius: '8px',
-                cursor: 'pointer',
-                backgroundColor: formData.selectedFormat === format.id ? '#EFF6FF' : 'white'
-              }}
-            >
-              <div style={{fontWeight: 'bold', fontSize: '16px', marginBottom: '4px'}}>
-                {format.name}
-              </div>
-              <div style={{fontSize: '13px', color: '#4B5563', marginBottom: '8px'}}>
-                {format.description}
-              </div>
-              <div style={{display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px'}}>
-                <span style={{fontSize: '11px', backgroundColor: '#DBEAFE', padding: '4px 8px', borderRadius: '12px'}}>
-                  {format.ideal_platform}
-                </span>
-                <span style={{fontSize: '11px', backgroundColor: '#D1FAE5', fontWeight: 'bold', padding: '4px 8px', borderRadius: '12px'}}>
-                  Score: {format.conversion_score}/10
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      );
-    }
-
-    // ETAPA 7: Framework (CORRIGIDO)
-    if (currentStep === 7) {
-      return (
-        <div style={{display: 'grid', gap: '16px'}}>
-          <div style={{backgroundColor: '#F3F4F6', padding: '12px', borderRadius: '8px', marginBottom: '8px'}}>
-            <p style={{fontSize: '14px', color: '#374151'}}>
-              📐 Escolha como estruturar o script (opcional)
-            </p>
-          </div>
-          
-          <label style={{
-            display: 'flex',
-            gap: '12px',
-            padding: '16px',
-            border: formData.frameworkChoice === 'framework' ? '2px solid #8B5CF6' : '2px solid #E5E7EB',
-            borderRadius: '8px',
-            cursor: 'pointer',
-            backgroundColor: formData.frameworkChoice === 'framework' ? '#F5F3FF' : 'white'
-          }}>
-            <input
-              type="radio"
-              name="frameworkChoice"
-              value="framework"
-              checked={formData.frameworkChoice === 'framework'}
-              onChange={(e) => updateFormData('frameworkChoice', e.target.value)}
-            />
-            <div style={{flex: 1}}>
-              <div style={{fontWeight: 'bold', marginBottom: '8px'}}>Use Validated Framework</div>
-              {formData.frameworkChoice === 'framework' && (
-                <select
-                  value={formData.selectedFramework}
-                  onChange={(e) => updateFormData('selectedFramework', e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '8px',
-                    border: '1px solid #D1D5DB',
-                    borderRadius: '6px',
-                    marginTop: '8px'
-                  }}
-                >
-                  <option value="">Select framework...</option>
-                  <option value="PAS">PAS (Problem-Agitate-Solution)</option>
-                  <option value="AIDA">AIDA (Attention-Interest-Desire-Action)</option>
-                  <option value="BAB">Before-After-Bridge</option>
-                  <option value="PASTOR">PASTOR (Problem-Amplify-Story-Testimony-Offer-Response)</option>
-                </select>
-              )}
-            </div>
-          </label>
-
-          <label style={{
-            display: 'flex',
-            gap: '12px',
-            padding: '16px',
-            border: formData.frameworkChoice === 'reference' ? '2px solid #8B5CF6' : '2px solid #E5E7EB',
-            borderRadius: '8px',
-            cursor: 'pointer',
-            backgroundColor: formData.frameworkChoice === 'reference' ? '#F5F3FF' : 'white'
-          }}>
-            <input
-              type="radio"
-              name="frameworkChoice"
-              value="reference"
-              checked={formData.frameworkChoice === 'reference'}
-              onChange={(e) => updateFormData('frameworkChoice', e.target.value)}
-            />
-            <div style={{flex: 1}}>
-              <div style={{fontWeight: 'bold', marginBottom: '8px'}}>Provide Reference Copy</div>
-              <div style={{fontSize: '13px', color: '#6B7280', marginBottom: '8px'}}>
-                Claude will analyze and replicate the structure
-              </div>
-              {formData.frameworkChoice === 'reference' && (
-                <textarea
-                  value={formData.referenceCopy}
-                  onChange={(e) => updateFormData('referenceCopy', e.target.value)}
-                  placeholder="Paste your reference script here..."
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    border: '1px solid #D1D5DB',
-                    borderRadius: '6px',
-                    minHeight: '120px',
-                    marginTop: '8px',
-                    fontSize: '14px',
-                    fontFamily: 'monospace'
-                  }}
-                />
-              )}
-            </div>
-          </label>
-
-          <label style={{
-            display: 'flex',
-            gap: '12px',
-            padding: '16px',
-            border: formData.frameworkChoice === 'none' ? '2px solid #8B5CF6' : '2px solid #E5E7EB',
-            borderRadius: '8px',
-            cursor: 'pointer',
-            backgroundColor: formData.frameworkChoice === 'none' ? '#F5F3FF' : 'white'
-          }}>
-            <input
-              type="radio"
-              name="frameworkChoice"
-              value="none"
-              checked={formData.frameworkChoice === 'none'}
-              onChange={(e) => updateFormData('frameworkChoice', e.target.value)}
-            />
-            <div style={{flex: 1}}>
-              <div style={{fontWeight: 'bold', marginBottom: '4px'}}>No Framework</div>
-              <div style={{fontSize: '13px', color: '#6B7280'}}>
-                Let Claude decide the best structure
-              </div>
-            </div>
-          </label>
-        </div>
-      );
-    }
-    
-// ETAPA 8: Configurações Finais (CORRIGIDO)
-if (currentStep === 8) {
-  return (
-    <div style={{display: 'grid', gap: '24px'}}>
-      {/* Max Words */}
-      <div>
-        <label style={{display: 'block', marginBottom: '8px', fontWeight: 'bold'}}>
-          Max Words: {formData.maxWords}
-        </label>
-        <input
-          type="range"
-          min="100"
-          max="500"
-          step="50"
-          value={formData.maxWords}
-          onChange={(e) => updateFormData('maxWords', parseInt(e.target.value))}
-          style={{width: '100%'}}
-        />
-        <div style={{marginTop: '8px', padding: '12px', backgroundColor: '#F3F4F6', borderRadius: '8px'}}>
-          <p style={{fontSize: '14px', color: '#6B7280'}}>
-            Scripts mais curtos (100-200 palavras) funcionam melhor para TikTok/Instagram Reels.
-            Scripts mais longos (300-500 palavras) são ideais para YouTube/Facebook.
-          </p>
-        </div>
-      </div>
-
-      {/* Teasing Solution */}
-      <div>
-        <label style={{display: 'block', marginBottom: '8px', fontWeight: 'bold'}}>
-          🎯 Teasing do Mecanismo (opcional)
-        </label>
-        <input
-          type="text"
-          placeholder='Ex: "molécula ausente no sangue" ou "células zumbis no pâncreas"'
-          value={formData.teasingSolution || ''}
-          onChange={(e) => updateFormData('teasingSolution', e.target.value)}
-          style={{
-            width: '100%',
-            padding: '12px',
-            border: '2px solid #E5E7EB',
-            borderRadius: '8px',
-            fontSize: '14px'
-          }}
-        />
-        <p style={{fontSize: '12px', color: '#6B7280', marginTop: '4px'}}>
-          Como você quer que a solução seja "teaseada" sem revelar tudo
-        </p>
-      </div>
-
-      {/* Custom Instructions */}
-      <div>
-        <label style={{display: 'block', marginBottom: '8px', fontWeight: 'bold'}}>
-          📝 Instruções Adicionais (opcional)
-        </label>
-        <textarea
-          placeholder="Ex: Mencionar estudo de 2023, usar tom mais urgente, focar em medo de amputação, etc."
-          value={formData.customInstructions || ''}
-          onChange={(e) => updateFormData('customInstructions', e.target.value)}
-          rows="4"
-          style={{
-            width: '100%',
-            padding: '12px',
-            border: '2px solid #E5E7EB',
-            borderRadius: '8px',
-            fontSize: '14px',
-            fontFamily: 'inherit',
-            resize: 'vertical'
-          }}
-        />
-        <p style={{fontSize: '12px', color: '#6B7280', marginTop: '4px'}}>
-          Qualquer informação extra ou elemento específico que quer no script
-        </p>
-      </div>
-    </div>
-  );
-}
-
-    return <div>Step {currentStep}</div>;
-  };
-
-  const stepTitles = [
-    'Niche',
-    'Choose Audience',
-    'Select Avatar',
-    'Select Angles',
-    'Pains & Benefits',
-    'Visual Format',
-    'Framework',
-    'Final Settings',
-    'Generate'
+  const contents = [
+    ...finalHistory.map(msg => ({
+      role: msg.role === 'user' ? 'user' : 'model',
+      parts: [{ text: msg.content }]
+    })),
+    { role: 'user', parts: [{ text: prompt }] }
   ];
 
-  // Review & Generate Page
-  if (currentStep === totalSteps) {
-    const avatar = avatars.find(a => a.id === formData.selectedAvatar);
-    const formato = formats.find(f => f.id === formData.selectedFormat);
-    
-    return (
-      <div style={{minHeight: '100vh', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', padding: '32px'}}>
-        <div style={{maxWidth: '1024px', margin: '0 auto'}}>
-          <div style={{backgroundColor: 'white', borderRadius: '16px', boxShadow: '0 20px 60px rgba(0,0,0,0.3)', padding: '32px'}}>
-            <h2 style={{fontSize: '32px', fontWeight: 'bold', marginBottom: '24px', textAlign: 'center'}}>
-              ✨ Review & Generate
-            </h2>
-            
-            <div style={{backgroundColor: '#F9FAFB', padding: '16px', borderRadius: '12px', marginBottom: '24px'}}>
-              <h3 style={{fontWeight: 'bold', marginBottom: '12px'}}>Selected:</h3>
-              <div style={{fontSize: '14px', lineHeight: '1.8'}}>
-                • Audience: {selectedSubfatia?.name}<br/>
-                • Avatar: {avatar?.name}<br/>
-                • Angles: {formData.selectedAngles?.length || 0}<br/>
-                • Format: {formato?.name}<br/>
-                • Framework: {formData.frameworkChoice === 'framework' ? formData.selectedFramework : formData.frameworkChoice === 'reference' ? 'Reference Copy' : 'Auto'}<br/>
-                • Max Words: {formData.maxWords}
-              </div>
-            </div>
-            
-            <button
-              onClick={generateScript}
-              disabled={isLoading}
-              style={{
-                width: '100%',
-                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                color: 'white',
-                padding: '20px',
-                borderRadius: '12px',
-                border: 'none',
-                fontSize: '20px',
-                fontWeight: 'bold',
-                cursor: isLoading ? 'not-allowed' : 'pointer',
-                opacity: isLoading ? 0.7 : 1
-              }}
-            >
-              {isLoading ? '⏳ Generating...' : '🚀 GENERATE SCRIPT'}
-            </button>
-          </div>
-          
-          {generatedScript && (
-            <div style={{backgroundColor: 'white', borderRadius: '16px', padding: '32px', marginTop: '24px'}}>
-              <h3 style={{fontSize: '24px', fontWeight: 'bold', color: '#10B981', marginBottom: '16px'}}>
-                ✅ Script Generated!
-              </h3>
-              <textarea
-                value={generatedScript}
-                onChange={(e) => setGeneratedScript(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '16px',
-                  border: '2px solid #D1FAE5',
-                  borderRadius: '8px',
-                  fontSize: '14px',
-                  fontFamily: 'Georgia, serif',
-                  lineHeight: '1.6'
-                }}
-                rows="20"
-              />
-              <button
-                onClick={() => {
-                  navigator.clipboard.writeText(generatedScript);
-                  alert('Copied!');
-                }}
-                style={{
-                  marginTop: '16px',
-                  width: '100%',
-                  backgroundColor: '#10B981',
-                  color: 'white',
-                  padding: '12px',
-                  borderRadius: '8px',
-                  border: 'none',
-                  fontWeight: 'bold',
-                  cursor: 'pointer'
-                }}
-              >
-                📋 Copy to Clipboard
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-    );
+  const payload = { contents };
+
+  let delay = 1000;
+  for (let i = 0; i < 3; i++) {
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+      const data = await response.json();
+      return data.candidates?.[0]?.content?.parts?.[0]?.text || "Sem resposta.";
+    } catch (error) {
+      if (i === 2) return `Erro: ${error.message}`;
+      await new Promise(r => setTimeout(r, delay));
+      delay *= 2;
+    }
   }
-// ========== RENDERIZAÇÃO CONDICIONAL ==========
-if (currentView === 'my-scripts') {
-  return <MyScriptsView setCurrentView={setCurrentView} />;
-}
-// =============================================
-  return (
-    <div style={{minHeight: '100vh', backgroundColor: '#F9FAFB'}}>
-      {isLoading && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0,0,0,0.8)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 9999
-        }}>
-          <div style={{
-            backgroundColor: 'white',
-            padding: '32px',
-            borderRadius: '16px',
-            textAlign: 'center',
-            maxWidth: '400px'
-          }}>
-            <div style={{fontSize: '48px', marginBottom: '16px'}}>🤖</div>
-            <div style={{fontSize: '18px', fontWeight: 'bold', marginBottom: '8px'}}>AI Working...</div>
-            <div style={{fontSize: '14px', color: '#6B7280', whiteSpace: 'pre-line'}}>{loadingMessage}</div>
-          </div>
-        </div>
-      )}
-      
-<header style={{
-  background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-  color: 'white',
-  padding: '20px'
-}}>
-  <div style={{maxWidth: '1280px', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
-    <div>
-      <h1 style={{fontSize: '28px', fontWeight: 'bold'}}>✨ Creative Forge AI</h1>
-      <p style={{fontSize: '14px', opacity: 0.9}}>Database-Powered Script Generation v7.0</p>
-    </div>
-    
-    {/* NOVO: Botões de navegação */}
-    <div style={{display: 'flex', gap: '12px'}}>
-      <button
-        onClick={() => setCurrentView('wizard')}
-        style={{
-          padding: '10px 20px',
-          backgroundColor: currentView === 'wizard' ? 'rgba(255,255,255,0.3)' : 'rgba(255,255,255,0.1)',
-          border: '2px solid rgba(255,255,255,0.3)',
-          borderRadius: '8px',
-          color: 'white',
-          fontWeight: 'bold',
-          cursor: 'pointer',
-          transition: 'all 0.2s'
-        }}
-      >
-        🎬 Create Script
-      </button>
-      
-      <button
-        onClick={() => setCurrentView('my-scripts')}
-        style={{
-          padding: '10px 20px',
-          backgroundColor: currentView === 'my-scripts' ? 'rgba(255,255,255,0.3)' : 'rgba(255,255,255,0.1)',
-          border: '2px solid rgba(255,255,255,0.3)',
-          borderRadius: '8px',
-          color: 'white',
-          fontWeight: 'bold',
-          cursor: 'pointer',
-          transition: 'all 0.2s'
-        }}
-      >
-        📚 My Scripts
-      </button>
-    </div>
-  </div>
-</header>
-
-      <div style={{backgroundColor: 'white', boxShadow: '0 2px 4px rgba(0,0,0,0.1)'}}>
-        <div style={{maxWidth: '1280px', margin: '0 auto', padding: '16px'}}>
-          <div style={{marginBottom: '8px', display: 'flex', justifyContent: 'space-between'}}>
-            <span style={{fontSize: '14px', fontWeight: '500'}}>Step {currentStep} of {totalSteps}</span>
-            <span style={{fontSize: '14px', color: '#6B7280'}}>
-              {Math.round((currentStep / totalSteps) * 100)}%
-            </span>
-          </div>
-          <div style={{width: '100%', backgroundColor: '#E5E7EB', borderRadius: '9999px', height: '8px'}}>
-            <div style={{
-              background: 'linear-gradient(90deg, #667eea 0%, #764ba2 100%)',
-              height: '8px',
-              borderRadius: '9999px',
-              width: `${(currentStep / totalSteps) * 100}%`,
-              transition: 'width 0.3s'
-            }} />
-          </div>
-        </div>
-      </div>
-
-      <div style={{maxWidth: '1280px', margin: '0 auto', padding: '32px 16px'}}>
-        <div style={{
-          backgroundColor: 'white',
-          borderRadius: '12px',
-          boxShadow: '0 4px 6px rgba(0,0,0,0.1)',
-          padding: '32px'
-        }}>
-          <h2 style={{fontSize: '24px', fontWeight: 'bold', marginBottom: '24px'}}>
-            {stepTitles[currentStep - 1]}
-          </h2>
-          
-          {renderStep()}
-
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            marginTop: '32px',
-            paddingTop: '24px',
-            borderTop: '1px solid #E5E7EB'
-          }}>
-            <button
-              onClick={() => setCurrentStep(Math.max(1, currentStep - 1))}
-              disabled={currentStep === 1}
-              style={{
-                padding: '12px 24px',
-                backgroundColor: '#E5E7EB',
-                borderRadius: '8px',
-                border: 'none',
-                fontWeight: '500',
-                cursor: currentStep === 1 ? 'not-allowed' : 'pointer',
-                opacity: currentStep === 1 ? 0.5 : 1
-              }}
-            >
-              ← Back
-            </button>
-            
-            <button
-              onClick={() => setCurrentStep(Math.min(totalSteps, currentStep + 1))}
-              style={{
-                padding: '12px 24px',
-                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                color: 'white',
-                borderRadius: '8px',
-                border: 'none',
-                fontWeight: '500',
-                cursor: 'pointer'
-              }}
-            >
-              Next →
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
 };
 
-ReactDOM.render(<CreativeForgeAI />, document.getElementById('root'));
+const generateId = () => Math.random().toString(36).substr(2, 9);
+
+// Updated Models List
+const MODELS = [
+  { id: 'gemini', name: 'Gemini 2.0 Flash', icon: '⚡', color: 'text-blue-600' },
+  { id: 'gemini-pro', name: 'Gemini Pro', icon: '🧠', color: 'text-purple-600' },
+  { id: 'claude', name: 'Claude (Simulated)', icon: '🤖', color: 'text-orange-600' }
+];
+
+// --- Components ---
+
+const BrainPanel = ({ isOpen, onClose, resources, onAddResource, onToggleResource, onDeleteResource, cacheStatus, onToggleCache }) => {
+  const [newResTitle, setNewResTitle] = useState('');
+  const [newResContent, setNewResContent] = useState('');
+  const [isAdding, setIsAdding] = useState(false);
+  const fileInputRef = useRef(null);
+
+  const totalTokens = resources.filter(r => r.isActive).reduce((acc, r) => acc + estimateTokens(r.content), 0);
+
+  const handleAdd = () => {
+    if (!newResTitle.trim() || !newResContent.trim()) return;
+    onAddResource({ title: newResTitle, content: newResContent, type: 'text' });
+    setNewResTitle('');
+    setNewResContent('');
+    setIsAdding(false);
+  };
+
+  const handleFileSelect = async (e) => {
+    const files = Array.from(e.target.files);
+    for (const file of files) {
+      let content = "";
+      let type = 'file';
+      if (file.name.endsWith('.md') || file.name.endsWith('.txt') || file.name.endsWith('.json')) {
+        content = await file.text();
+        type = 'text';
+      } else if (file.name.endsWith('.pdf')) {
+        content = "[PDF Content Simulated]";
+        type = 'file';
+      } else {
+        content = "[Format not supported]";
+      }
+      onAddResource({ title: file.name, content: content, type: type });
+    }
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  if (!isOpen) return null;
+
+  return React.createElement('div', {
+    className: "absolute right-0 top-16 bottom-0 w-80 bg-white/95 backdrop-blur-xl border-l border-gray-200 shadow-2xl z-50 flex flex-col font-sans"
+  }, [
+    React.createElement('div', {
+      key: 'header',
+      className: "p-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50"
+    }, [
+      React.createElement('div', {
+        key: 'title',
+        className: "flex items-center gap-2 text-gray-800"
+      }, [
+        React.createElement('span', { key: 'icon', className: "text-indigo-600" }, '🧠'),
+        React.createElement('h2', { key: 'text', className: "font-bold text-sm" }, 'Project Brain')
+      ]),
+      React.createElement('button', {
+        key: 'close',
+        onClick: onClose,
+        className: "text-gray-400 hover:text-gray-600"
+      }, '✕')
+    ]),
+
+    // Token & Cache Status Bar
+    React.createElement('div', {
+      key: 'status',
+      className: "px-4 py-3 bg-indigo-50/50 border-b border-indigo-100 flex flex-col gap-2"
+    }, [
+      React.createElement('div', {
+        key: 'tokens',
+        className: "flex justify-between items-center"
+      }, [
+        React.createElement('div', {
+          key: 'token-count',
+          className: "flex items-center gap-1.5 text-indigo-700",
+          title: "Estimated Tokens"
+        }, [
+          React.createElement('span', { key: 'icon' }, '🔢'),
+          React.createElement('span', {
+            key: 'count',
+            className: "text-xs font-mono font-bold"
+          }, `${totalTokens.toLocaleString()} toks`)
+        ]),
+        cacheStatus.isCached ?
+          React.createElement('div', {
+            key: 'cached',
+            className: "flex items-center gap-1 text-[10px] font-bold text-emerald-600 bg-emerald-100 px-2 py-0.5 rounded-full"
+          }, '💾 CACHED') :
+          React.createElement('div', {
+            key: 'live',
+            className: "flex items-center gap-1 text-[10px] font-bold text-amber-600 bg-amber-100 px-2 py-0.5 rounded-full"
+          }, '🔄 LIVE')
+      ]),
+
+      React.createElement('button', {
+        key: 'cache-btn',
+        onClick: onToggleCache,
+        className: `w-full text-xs font-medium py-1.5 rounded border flex items-center justify-center gap-2 transition-colors ${cacheStatus.isCached ? 'bg-white border-gray-200 text-gray-500 hover:bg-red-50 hover:text-red-500 hover:border-red-200' : 'bg-indigo-600 border-indigo-600 text-white hover:bg-indigo-700'}`
+      }, cacheStatus.isCached ? 'Invalidar Cache (Reset)' : 'Criar Context Cache (Simular)'),
+
+      React.createElement('p', {
+        key: 'hint',
+        className: "text-[9px] text-center text-gray-400 leading-tight"
+      }, cacheStatus.isCached ? "Contexto congelado. IAs usarão o ID do cache." : "Contexto reenviado a cada mensagem.")
+    ]),
+
+    React.createElement('div', {
+      key: 'content',
+      className: "flex-1 overflow-y-auto p-4 space-y-3"
+    }, [
+      React.createElement('input', {
+        key: 'file-input',
+        type: 'file',
+        ref: fileInputRef,
+        onChange: handleFileSelect,
+        className: "hidden",
+        multiple: true,
+        accept: ".md,.txt,.pdf,.json"
+      }),
+
+      resources.length === 0 && !isAdding ?
+        React.createElement('div', {
+          key: 'empty',
+          className: "text-center py-8 text-gray-400"
+        }, React.createElement('p', { className: "text-xs" }, 'Vazio.')) : null,
+
+      ...resources.map(res =>
+        React.createElement('div', {
+          key: res.id,
+          className: `group relative p-3 rounded-lg border transition-all ${res.isActive ? 'bg-white border-indigo-100 shadow-sm ring-1 ring-indigo-50' : 'bg-gray-50 border-gray-100 opacity-60 grayscale'}`
+        }, [
+          React.createElement('div', {
+            key: 'header',
+            className: "flex items-start justify-between mb-2"
+          }, [
+            React.createElement('div', {
+              key: 'title',
+              className: "flex items-center gap-2 overflow-hidden"
+            }, [
+              React.createElement('span', { key: 'icon', className: res.type === 'file' ? "text-orange-500" : "text-blue-500" }, res.type === 'file' ? '📄' : '📝'),
+              React.createElement('span', {
+                key: 'name',
+                className: "text-xs font-medium truncate text-gray-700",
+                title: res.title
+              }, res.title)
+            ]),
+            React.createElement('div', {
+              key: 'actions',
+              className: "flex items-center gap-2"
+            }, [
+              React.createElement('input', {
+                key: 'checkbox',
+                type: 'checkbox',
+                checked: res.isActive,
+                onChange: () => onToggleResource(res.id),
+                className: "accent-indigo-600 cursor-pointer"
+              }),
+              React.createElement('button', {
+                key: 'delete',
+                onClick: () => onDeleteResource(res.id),
+                className: "opacity-0 group-hover:opacity-100 transition-opacity text-gray-300 hover:text-red-500"
+              }, '🗑️')
+            ])
+          ]),
+          React.createElement('div', {
+            key: 'preview',
+            className: "text-[10px] text-gray-400 line-clamp-3 font-mono bg-gray-50 p-1.5 rounded border border-gray-100"
+          }, `${res.content.substring(0, 100)}...`)
+        ])
+      ),
+
+      React.createElement('div', {
+        key: 'add-buttons',
+        className: "grid grid-cols-2 gap-2 mt-4"
+      }, [
+        React.createElement('button', {
+          key: 'text',
+          onClick: () => setIsAdding(true),
+          className: "flex flex-col items-center gap-1 p-3 border border-dashed border-gray-300 rounded-lg hover:bg-gray-50 text-gray-500 text-xs hover:border-indigo-400 hover:text-indigo-600 transition-all"
+        }, ['➕ Texto']),
+        React.createElement('button', {
+          key: 'upload',
+          onClick: () => fileInputRef.current?.click(),
+          className: "flex flex-col items-center gap-1 p-3 border border-dashed border-gray-300 rounded-lg hover:bg-gray-50 text-gray-500 text-xs hover:border-indigo-400 hover:text-indigo-600 transition-all"
+        }, ['☁️ Upload'])
+      ]),
+
+      isAdding ? React.createElement('div', {
+        key: 'form',
+        className: "bg-white p-3 rounded-lg border border-indigo-100 shadow-lg mt-2 space-y-2"
+      }, [
+        React.createElement('input', {
+          key: 'title-input',
+          className: "w-full text-xs p-2 border border-gray-200 rounded focus:border-indigo-500 outline-none font-medium",
+          placeholder: "Título...",
+          value: newResTitle,
+          onChange: e => setNewResTitle(e.target.value),
+          autoFocus: true
+        }),
+        React.createElement('textarea', {
+          key: 'content-input',
+          className: "w-full text-xs p-2 border border-gray-200 rounded h-32 focus:border-indigo-500 outline-none resize-none",
+          placeholder: "Conteúdo...",
+          value: newResContent,
+          onChange: e => setNewResContent(e.target.value)
+        }),
+        React.createElement('div', {
+          key: 'buttons',
+          className: "flex gap-2"
+        }, [
+          React.createElement('button', {
+            key: 'cancel',
+            onClick: () => setIsAdding(false),
+            className: "flex-1 bg-gray-100 text-gray-600 text-xs py-1.5 rounded hover:bg-gray-200"
+          }, 'Cancelar'),
+          React.createElement('button', {
+            key: 'save',
+            onClick: handleAdd,
+            className: "flex-1 bg-black text-white text-xs py-1.5 rounded hover:bg-gray-800"
+          }, 'Salvar')
+        ])
+      ]) : null
+    ])
+  ]);
+};
+
+const NoteEditor = ({ content, onChange, onAiExpand, onDragStart, onDelete, nodeId }) => {
+  const [isGenerating, setIsGenerating] = useState(false);
+  const editorRef = useRef(null);
+
+  const handleMagicClick = async () => {
+    if (!editorRef.current) return;
+    setIsGenerating(true);
+    await onAiExpand(editorRef.current.innerText);
+    setIsGenerating(false);
+  };
+
+  return React.createElement('div', {
+    className: "flex flex-col h-full bg-white rounded-xl overflow-hidden shadow-sm border border-gray-100"
+  }, [
+    React.createElement('div', {
+      key: 'header',
+      className: "flex items-center justify-between p-3 border-b border-gray-50 cursor-grab active:cursor-grabbing select-none bg-gray-50/30",
+      onMouseDown: (e) => onDragStart(e, nodeId)
+    }, [
+      React.createElement('div', {
+        key: 'title',
+        className: "flex items-center gap-2"
+      }, [
+        React.createElement('div', { key: 'dot', className: "w-3 h-3 rounded-full bg-yellow-400" }),
+        React.createElement('span', { key: 'label', className: "text-xs font-semibold text-gray-500 uppercase tracking-wide" }, 'Nota')
+      ]),
+      React.createElement('div', {
+        key: 'actions',
+        className: "flex items-center gap-2"
+      }, [
+        React.createElement('button', {
+          key: 'ai',
+          onClick: handleMagicClick,
+          className: "text-xs font-medium text-purple-600 flex items-center gap-1 bg-purple-50 px-2 py-1 rounded-full hover:bg-purple-100"
+        }, [
+          React.createElement('span', { key: 'icon' }, isGenerating ? '⏳' : '✨'),
+          ' AI'
+        ]),
+        React.createElement('button', {
+          key: 'delete',
+          onMouseDown: (e) => e.stopPropagation(),
+          onClick: () => onDelete(nodeId),
+          className: "text-gray-300 hover:text-red-500 transition-colors"
+        }, '✕')
+      ])
+    ]),
+    React.createElement('div', {
+      key: 'editor',
+      ref: editorRef,
+      className: "flex-1 p-6 outline-none overflow-y-auto prose prose-sm max-w-none font-serif",
+      contentEditable: true,
+      suppressContentEditableWarning: true,
+      onInput: (e) => onChange(e.currentTarget.innerHTML),
+      dangerouslySetInnerHTML: { __html: content }
+    })
+  ]);
+};
+
+const ChatBox = ({ node, onSendMessage, onBranchFromText, onDelete, isSelected, onSelect, activeResources = [], onDragStart, cacheStatus }) => {
+  const [input, setInput] = useState('');
+  const [selectedModel, setSelectedModel] = useState(node.data.model || 'gemini');
+  const [selectionPopup, setSelectionPopup] = useState(null);
+  const messagesEndRef = useRef(null);
+  const messagesContainerRef = useRef(null);
+  const textareaRef = useRef(null);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [node.data.messages]);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!input.trim()) return;
+    onSendMessage(node.id, input, selectedModel);
+    setInput('');
+    if (textareaRef.current) textareaRef.current.style.height = 'auto';
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSubmit(e);
+    }
+  };
+
+  const handleInput = (e) => {
+    setInput(e.target.value);
+    e.target.style.height = 'auto';
+    e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`;
+  };
+
+  const handleMouseUp = () => {
+    const selection = window.getSelection();
+    if (!selection || selection.isCollapsed || !messagesContainerRef.current) {
+      setSelectionPopup(null);
+      return;
+    }
+    if (!messagesContainerRef.current.contains(selection.anchorNode)) return;
+    const text = selection.toString().trim();
+    if (text.length < 2) return;
+    const range = selection.getRangeAt(0);
+    const rect = range.getBoundingClientRect();
+    const containerRect = messagesContainerRef.current.getBoundingClientRect();
+    setSelectionPopup({
+      x: rect.left - containerRect.left + (rect.width / 2),
+      y: rect.top - containerRect.top - 10,
+      text
+    });
+  };
+
+  const currentModel = MODELS.find(m => m.id === selectedModel) || MODELS[0];
+
+  return React.createElement('div', {
+    className: `flex flex-col h-full bg-white rounded-2xl transition-all duration-300 ${isSelected ? 'shadow-2xl ring-2 ring-black/5 transform -translate-y-1' : 'shadow-xl border border-gray-100/50'}`,
+    onClick: (e) => {
+      if (e.shiftKey) {
+        e.stopPropagation();
+        onSelect(node.id);
+      }
+    }
+  }, [
+    React.createElement('div', {
+      key: 'header',
+      className: "flex items-center justify-between px-5 py-4 handle cursor-grab active:cursor-grabbing select-none",
+      onMouseDown: (e) => onDragStart(e, node.id)
+    }, [
+      React.createElement('div', {
+        key: 'model',
+        className: "flex items-center gap-2 group relative"
+      }, [
+        React.createElement('div', {
+          key: 'icon',
+          className: `text-gray-400 group-hover:${currentModel.color} transition-colors`
+        }, currentModel.icon),
+        React.createElement('select', {
+          key: 'select',
+          value: selectedModel,
+          onChange: (e) => setSelectedModel(e.target.value),
+          onMouseDown: (e) => e.stopPropagation(),
+          className: "absolute inset-0 opacity-0 cursor-pointer"
+        }, MODELS.map(m => React.createElement('option', { key: m.id, value: m.id }, m.name))),
+        React.createElement('span', {
+          key: 'name',
+          className: "text-xs font-bold text-gray-400 uppercase tracking-widest group-hover:text-gray-600 transition-colors cursor-pointer"
+        }, currentModel.name)
+      ]),
+      React.createElement('button', {
+        key: 'delete',
+        onMouseDown: (e) => e.stopPropagation(),
+        onClick: () => onDelete(node.id),
+        className: "text-gray-300 hover:text-red-500 transition-colors"
+      }, '✕')
+    ]),
+
+    React.createElement('div', {
+      key: 'messages',
+      ref: messagesContainerRef,
+      className: "flex-1 overflow-y-auto px-5 space-y-6 scrollbar-hide pb-4",
+      onMouseDown: (e) => e.stopPropagation(),
+      onMouseUp: handleMouseUp
+    }, [
+      node.data.messages.length === 0 ? React.createElement('div', {
+        key: 'empty',
+        className: "h-full flex flex-col items-center justify-center text-gray-300 opacity-50 select-none pointer-events-none"
+      }, [
+        React.createElement('span', { key: 'icon', style: { fontSize: '32px' } }, '💬'),
+        React.createElement('p', { key: 'text', className: "text-xs mt-2 font-medium" }, 'Start a thread')
+      ]) : null,
+
+      ...node.data.messages.map((msg) =>
+        React.createElement('div', {
+          key: msg.id,
+          className: `flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`
+        }, msg.role === 'user' ?
+          React.createElement('div', {
+            className: "bg-black text-white px-4 py-2.5 rounded-2xl rounded-tr-sm max-w-[90%] text-sm font-medium leading-relaxed shadow-sm"
+          }, msg.content) :
+          React.createElement('div', {
+            className: "text-gray-800 max-w-full text-sm leading-7 w-full pl-1"
+          }, renderMarkdown(msg.content))
+        )
+      ),
+
+      node.data.isTyping ? React.createElement('div', {
+        key: 'typing',
+        className: "flex items-center gap-2 pl-1 opacity-50"
+      }, [
+        React.createElement('div', { key: 'dot', className: "w-2 h-2 bg-gray-400 rounded-full animate-pulse" }),
+        React.createElement('span', { key: 'text', className: "text-xs font-medium text-gray-400 tracking-wide" }, 'AI is thinking...')
+      ]) : null,
+
+      selectionPopup ? React.createElement('div', {
+        key: 'selection-popup',
+        className: "absolute z-50 transform -translate-x-1/2 -translate-y-full pb-2",
+        style: { top: selectionPopup.y, left: selectionPopup.x }
+      }, React.createElement('button', {
+        onClick: (e) => {
+          e.stopPropagation();
+          onBranchFromText(node.id, selectionPopup.text);
+          setSelectionPopup(null);
+          window.getSelection().removeAllRanges();
+        },
+        className: "flex items-center gap-2 bg-black text-white px-3 py-1.5 rounded-full shadow-xl hover:scale-105 transition-transform text-xs font-bold"
+      }, ['🔀 Branch'])) : null,
+
+      React.createElement('div', { key: 'end', ref: messagesEndRef })
+    ]),
+
+    React.createElement('form', {
+      key: 'input-form',
+      onSubmit: handleSubmit,
+      className: "p-4 pt-2",
+      onMouseDown: (e) => e.stopPropagation()
+    }, [
+      activeResources.length > 0 ? React.createElement('div', {
+        key: 'context-indicator',
+        className: "flex items-center justify-between px-2 mb-2"
+      }, cacheStatus.isCached ?
+        React.createElement('div', {
+          className: "flex items-center gap-1.5 text-[10px] text-emerald-600 font-semibold uppercase tracking-wider opacity-90"
+        }, `💾 Context Cached (${cacheStatus.tokenCount}t)`) :
+        React.createElement('div', {
+          className: "flex items-center gap-1.5 text-[10px] text-amber-500 font-semibold uppercase tracking-wider opacity-80"
+        }, `☁️ Uploading Context (${activeResources.length} items)`)
+      ) : null,
+
+      React.createElement('div', {
+        key: 'input-container',
+        className: "relative flex items-end bg-gray-50 rounded-xl focus-within:ring-2 focus-within:ring-black/5 transition-all"
+      }, [
+        React.createElement('textarea', {
+          key: 'textarea',
+          ref: textareaRef,
+          rows: 1,
+          value: input,
+          onChange: handleInput,
+          onKeyDown: handleKeyDown,
+          placeholder: "Ask anything...",
+          className: "w-full bg-transparent text-sm text-gray-800 placeholder:text-gray-400 px-4 py-3 rounded-xl focus:outline-none resize-none max-h-[120px] scrollbar-hide",
+          style: { minHeight: '44px' }
+        }),
+        React.createElement('button', {
+          key: 'submit',
+          type: 'submit',
+          disabled: !input.trim() || node.data.isTyping,
+          className: "absolute right-2 bottom-2 p-1.5 bg-white rounded-lg text-black shadow-sm hover:bg-gray-100 disabled:opacity-0 transition-all duration-200"
+        }, '↩️')
+      ])
+    ])
+  ]);
+};
+
+// --- Main App ---
+
+function NarrativeFlow() {
+  const [nodes, setNodes] = useState([
+    { id: 'root', type: 'chat', x: window.innerWidth/2 - 180, y: 100, width: 360, height: 550, data: { messages: [], model: 'gemini', isTyping: false } }
+  ]);
+  const [edges, setEdges] = useState([]);
+  const [transform, setTransform] = useState({ x: 0, y: 0, k: 1 });
+  const [selectedNodeIds, setSelectedNodeIds] = useState(new Set());
+  const [isBrainOpen, setIsBrainOpen] = useState(false);
+  const [brainResources, setBrainResources] = useState([]);
+
+  // Cache State
+  const [cacheStatus, setCacheStatus] = useState({ isCached: false, tokenCount: 0, cacheId: null });
+
+  const [isDraggingCanvas, setIsDraggingCanvas] = useState(false);
+  const [draggedNode, setDraggedNode] = useState(null);
+  const [resizingNode, setResizingNode] = useState(null);
+  const [lastMousePos, setLastMousePos] = useState({ x: 0, y: 0 });
+  const canvasRef = useRef(null);
+
+  const addNode = (type, position = { x: 450, y: 100 }, initialData = {}) => {
+    const newNode = {
+      id: generateId(),
+      type,
+      x: position.x,
+      y: position.y,
+      width: type === 'chat' ? 360 : 320,
+      height: type === 'chat' ? 550 : 320,
+      data: type === 'chat' ?
+        { messages: [], model: 'gemini', isTyping: false, ...initialData } :
+        type === 'note' ?
+          { content: '<h1>Draft</h1><p>Start writing...</p>', ...initialData } :
+          { fileName: 'doc.pdf', fileType: 'PDF', ...initialData }
+    };
+    setNodes(prev => [...prev, newNode]);
+    return newNode;
+  };
+
+  const deleteNode = (id) => {
+    setNodes(prev => prev.filter(n => n.id !== id));
+    setEdges(prev => prev.filter(e => e.from !== id && e.to !== id));
+    setSelectedNodeIds(prev => {
+      const s = new Set(prev);
+      s.delete(id);
+      return s;
+    });
+  };
+
+  // BRAIN LOGIC
+  const handleAddResource = (r) => {
+    setBrainResources(prev => [...prev, { id: generateId(), ...r, isActive: true }]);
+    setCacheStatus(prev => ({ ...prev, isCached: false }));
+  };
+
+  const handleToggleResource = (id) => {
+    setBrainResources(prev => prev.map(r => r.id === id ? { ...r, isActive: !r.isActive } : r));
+    setCacheStatus(prev => ({ ...prev, isCached: false }));
+  };
+
+  const handleDeleteResource = (id) => {
+    setBrainResources(prev => prev.filter(r => r.id !== id));
+    setCacheStatus(prev => ({ ...prev, isCached: false }));
+  };
+
+  const onToggleCache = () => {
+    if (cacheStatus.isCached) {
+      setCacheStatus({ isCached: false, tokenCount: 0, cacheId: null });
+    } else {
+      const totalTokens = brainResources.filter(r => r.isActive).reduce((acc, r) => acc + estimateTokens(r.content), 0);
+      setCacheStatus({ isCached: true, tokenCount: totalTokens, cacheId: `cache_${generateId()}` });
+    }
+  };
+
+  const getBrainContext = () => brainResources.filter(r => r.isActive).map(r => `[FONTE: ${r.title}]\n${r.content}`).join('\n\n');
+
+  // CHAT LOGIC
+  const handleSendMessage = async (nodeId, text, modelId) => {
+    setNodes(prev => prev.map(n => n.id === nodeId ? {
+      ...n,
+      data: {
+        ...n.data,
+        messages: [...n.data.messages, { id: generateId(), role: 'user', content: text }],
+        isTyping: true,
+        model: modelId
+      }
+    } : n));
+
+    let responseText = "";
+
+    if (modelId === 'gemini' || modelId === 'gemini-pro') {
+      const node = nodes.find(n => n.id === nodeId);
+      const history = node ? [...node.data.messages] : [];
+      const cleanHistory = history.filter(m => m.role === 'user' || m.role === 'model');
+      responseText = await callGeminiAPI(text, cleanHistory, getBrainContext());
+    } else {
+      await new Promise(r => setTimeout(r, 1500));
+      responseText = "AI Response simulated (Claude mode).";
+    }
+
+    setNodes(prev => prev.map(n => n.id === nodeId ? {
+      ...n,
+      data: {
+        ...n.data,
+        messages: [...n.data.messages, { id: generateId(), role: 'model', content: responseText }],
+        isTyping: false
+      }
+    } : n));
+  };
+
+  const handleNoteExpand = async (nodeId, currentText) => {
+    const prompt = `Expand this text:\n${getBrainContext()}\n\n"${currentText}"`;
+    const expansion = await callGeminiAPI(prompt, []);
+    setNodes(prev => prev.map(n => n.id === nodeId ? {
+      ...n,
+      data: {
+        ...n.data,
+        content: n.data.content + "<br/><br/>" + expansion.replace(/\n/g, '<br/>')
+      }
+    } : n));
+  };
+
+  const handleBranchFromText = (sourceNodeId, selectedText) => {
+    const sourceNode = nodes.find(n => n.id === sourceNodeId);
+    if (!sourceNode) return;
+    const newNode = addNode('chat', { x: sourceNode.x + 420, y: sourceNode.y });
+    setEdges(prev => [...prev, { id: generateId(), from: sourceNodeId, to: newNode.id }]);
+    setNodes(prev => prev.map(n => n.id === newNode.id ? {
+      ...n,
+      data: {
+        ...n.data,
+        messages: [{
+          id: generateId(),
+          role: 'model',
+          content: `Branching from: **"${selectedText}"**\n\nHow can I assist?`
+        }]
+      }
+    } : n));
+  };
+
+  const handleMouseDown = (e) => {
+    if (e.target === canvasRef.current) {
+      setIsDraggingCanvas(true);
+      setLastMousePos({ x: e.clientX, y: e.clientY });
+      if (!e.shiftKey) setSelectedNodeIds(new Set());
+    }
+  };
+
+  const handleNodeDragStart = (e, nodeId) => {
+    e.stopPropagation();
+    if (e.shiftKey) {
+      let s = new Set(selectedNodeIds);
+      if (s.has(nodeId)) s.delete(nodeId);
+      else s.add(nodeId);
+      setSelectedNodeIds(s);
+    } else {
+      setDraggedNode(nodeId);
+      setLastMousePos({ x: e.clientX, y: e.clientY });
+    }
+  };
+
+  const handleResizeMouseDown = (e, nodeId) => {
+    e.stopPropagation();
+    setResizingNode(nodeId);
+    setLastMousePos({ x: e.clientX, y: e.clientY });
+  };
+
+  const handleMouseMove = (e) => {
+    const dx = e.clientX - lastMousePos.x;
+    const dy = e.clientY - lastMousePos.y;
+    setLastMousePos({ x: e.clientX, y: e.clientY });
+
+    if (isDraggingCanvas) {
+      setTransform(p => ({ ...p, x: p.x + dx, y: p.y + dy }));
+    } else if (resizingNode) {
+      const zDx = dx / transform.k;
+      const zDy = dy / transform.k;
+      setNodes(prev => prev.map(n => n.id === resizingNode ? {
+        ...n,
+        width: Math.max(300, n.width + zDx),
+        height: Math.max(300, n.height + zDy)
+      } : n));
+    } else if (draggedNode) {
+      setNodes(p => p.map(n => n.id === draggedNode ? {
+        ...n,
+        x: n.x + (dx / transform.k),
+        y: n.y + (dy / transform.k)
+      } : n));
+    }
+  };
+
+  const handleMouseUp = () => {
+    setIsDraggingCanvas(false);
+    setDraggedNode(null);
+    setResizingNode(null);
+  };
+
+  const handleWheel = useCallback((e) => {
+    e.stopPropagation();
+    if (e.ctrlKey || e.metaKey) {
+      const s = Math.min(Math.max(0.2, transform.k - e.deltaY * 0.002), 3);
+      setTransform(p => ({ ...p, k: s }));
+    } else {
+      setTransform(p => ({ ...p, x: p.x - e.deltaX, y: p.y - e.deltaY }));
+    }
+  }, [transform.k]);
+
+  const getEdgePath = (from, to) => {
+    if (!from || !to) return '';
+    const sx = from.x + from.width;
+    const sy = from.y + 100;
+    const ex = to.x;
+    const ey = to.y + 100;
+    return `M ${sx} ${sy} C ${sx + 150} ${sy}, ${ex - 150} ${ey}, ${ex} ${ey}`;
+  };
+
+  return React.createElement('div', {
+    className: "w-full h-screen bg-[#F3F4F6] flex flex-col overflow-hidden font-sans text-gray-900 selection:bg-indigo-100 selection:text-indigo-900"
+  }, [
+    React.createElement('div', {
+      key: 'header',
+      className: "h-14 bg-white/80 backdrop-blur-md border-b border-gray-200/50 flex items-center justify-between px-6 fixed w-full top-0 z-50"
+    }, [
+      React.createElement('div', {
+        key: 'logo',
+        className: "flex items-center gap-3"
+      }, [
+        React.createElement('div', {
+          key: 'icon',
+          className: "w-8 h-8 bg-black rounded-lg flex items-center justify-center text-white"
+        }, '🔀'),
+        React.createElement('h1', {
+          key: 'title',
+          className: "font-bold text-sm tracking-tight"
+        }, ['Narrative Flow ', React.createElement('span', { key: 'subtitle', className: "text-gray-400 font-normal" }, '/ Pro')])
+      ]),
+      React.createElement('div', {
+        key: 'actions',
+        className: "flex items-center gap-2"
+      }, [
+        React.createElement('button', {
+          key: 'chat',
+          onClick: () => addNode('chat'),
+          className: "p-2 hover:bg-gray-100 rounded-lg transition-colors text-gray-600",
+          title: "New Chat"
+        }, '💬'),
+        React.createElement('button', {
+          key: 'note',
+          onClick: () => addNode('note'),
+          className: "p-2 hover:bg-gray-100 rounded-lg transition-colors text-gray-600",
+          title: "New Note"
+        }, '📝'),
+        React.createElement('div', { key: 'divider', className: "h-4 w-px bg-gray-300 mx-2" }),
+        React.createElement('button', {
+          key: 'brain',
+          onClick: () => setIsBrainOpen(!isBrainOpen),
+          className: `p-2 rounded-lg transition-colors ${isBrainOpen ? 'bg-indigo-50 text-indigo-600' : 'hover:bg-gray-100 text-gray-600'}`,
+          title: "Brain"
+        }, [
+          React.createElement('div', { key: 'container', className: "relative" }, [
+            React.createElement('span', { key: 'icon' }, '🧠'),
+            brainResources.filter(r => r.isActive).length > 0 ?
+              React.createElement('span', {
+                key: 'badge',
+                className: "absolute -top-1 -right-1 w-2 h-2 bg-indigo-500 rounded-full"
+              }) : null
+          ])
+        ])
+      ])
+    ]),
+
+    React.createElement(BrainPanel, {
+      key: 'brain-panel',
+      isOpen: isBrainOpen,
+      onClose: () => setIsBrainOpen(false),
+      resources: brainResources,
+      onAddResource: handleAddResource,
+      onToggleResource: handleToggleResource,
+      onDeleteResource: handleDeleteResource,
+      cacheStatus: cacheStatus,
+      onToggleCache: onToggleCache
+    }),
+
+    React.createElement('div', {
+      key: 'canvas',
+      ref: canvasRef,
+      className: "flex-1 relative overflow-hidden bg-[#f0f0f0] cursor-grab active:cursor-grabbing",
+      onMouseDown: handleMouseDown,
+      onMouseMove: handleMouseMove,
+      onMouseUp: handleMouseUp,
+      onMouseLeave: handleMouseUp,
+      onWheel: handleWheel,
+      style: {
+        marginTop: '56px',
+        backgroundImage: 'radial-gradient(#d4d4d4 1px, transparent 1px)',
+        backgroundSize: '20px 20px'
+      }
+    }, React.createElement('div', {
+      className: "absolute origin-top-left transition-transform duration-75 ease-out will-change-transform",
+      style: { transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.k})` }
+    }, [
+      React.createElement('svg', {
+        key: 'edges',
+        className: "absolute top-0 left-0 w-[10000px] h-[10000px] pointer-events-none overflow-visible z-0"
+      }, edges.map(e => {
+        const f = nodes.find(n => n.id === e.from);
+        const t = nodes.find(n => n.id === e.to);
+        return React.createElement('path', {
+          key: e.id,
+          d: getEdgePath(f, t),
+          stroke: "#d4d4d4",
+          strokeWidth: "2",
+          fill: "none",
+          className: "transition-all"
+        });
+      })),
+
+      ...nodes.map(node =>
+        React.createElement('div', {
+          key: node.id,
+          className: "absolute flex flex-col group",
+          style: {
+            transform: `translate(${node.x}px, ${node.y}px)`,
+            width: node.width,
+            height: node.height,
+            zIndex: draggedNode === node.id ? 100 : 1
+          }
+        }, [
+          React.createElement('div', {
+            key: 'resize-handle',
+            className: "absolute bottom-0 right-0 w-6 h-6 cursor-se-resize z-20 opacity-0 group-hover:opacity-100 transition-opacity flex items-end justify-end p-1",
+            onMouseDown: (e) => handleResizeMouseDown(e, node.id)
+          }, React.createElement('div', {
+            className: "w-2 h-2 border-r-2 border-b-2 border-gray-300"
+          })),
+          React.createElement('div', {
+            key: 'content',
+            className: "w-full h-full relative z-0"
+          }, node.type === 'chat' ?
+            React.createElement(ChatBox, {
+              node: node,
+              onSendMessage: handleSendMessage,
+              onBranchFromText: handleBranchFromText,
+              onDelete: deleteNode,
+              isSelected: selectedNodeIds.has(node.id),
+              onSelect: (id) => {
+                setSelectedNodeIds(prev => {
+                  const s = new Set(prev);
+                  if (s.has(id)) s.delete(id);
+                  else s.add(id);
+                  return s;
+                });
+              },
+              activeResources: brainResources.filter(r => r.isActive),
+              onDragStart: handleNodeDragStart,
+              cacheStatus: cacheStatus
+            }) :
+            node.type === 'note' ?
+              React.createElement(NoteEditor, {
+                content: node.data.content,
+                onChange: (h) => setNodes(p => p.map(n => n.id === node.id ? {
+                  ...n,
+                  data: { ...n.data, content: h }
+                } : n)),
+                onAiExpand: (t) => handleNoteExpand(node.id, t),
+                onDragStart: handleNodeDragStart,
+                onDelete: deleteNode,
+                nodeId: node.id
+              }) : null
+          )
+        ])
+      )
+    ]))
+  ]);
+}
+
+ReactDOM.render(React.createElement(NarrativeFlow), document.getElementById('root'));
